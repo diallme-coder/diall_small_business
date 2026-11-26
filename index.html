@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tax Preparation &amp; Shipping Center</title>
+<meta name="description" content="Tax preparation, shipping, notary and money transfer under one roof. English, Español, Français.">
+<meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Design: a neighborhood storefront. Deep blue-ink bands (hero, footer), paper ground, kraft tan support, one red-orange signal colour.
+   Type: Archivo 800 display, Public Sans text. Content max 1240px, bands full width.
+   Light/dark come from light-dark() plus an optional data-theme override on <html>. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1429);--panel:light-dark(#ffffff,#112043);--tint:light-dark(#f1ebe1,#0f1d3b);
+--text:light-dark(#14213a,#e8edf9);--muted:light-dark(#44506a,#b0bbd3);--line:light-dark(#b9a98f,#3a4d78);
+--band:light-dark(#12305a,#07101f);--bandtext:#ffffff;--bandmuted:#c9d6ee;
+--kraft:light-dark(#c9965a,#b8864c);--kraftink:light-dark(#7d4f1c,#e3b983);
+--accent:#d1431d;--accenthi:light-dark(#d1431d,#ff8a63);--ok:light-dark(#1d6b3a,#7fd69c);--bad:light-dark(#b3261e,#ff9a92);
+--font-d:"Archivo","Arial Black",system-ui,sans-serif;--font-t:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+--gut:clamp(16px,4vw,32px);--t-s:.875rem;--t-b:1.0625rem;--t-m:1.375rem;--t-l:clamp(2rem,1.2rem + 3.6vw,3.25rem)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 var(--t-b)/1.55 var(--font-t)}
+img,svg{max-width:100%}
+h1,h2,h3{font-family:var(--font-d);font-weight:800;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1,h2{font-size:var(--t-l)}h3{font-size:var(--t-m);line-height:1.15}
+p{margin:0 0 .8em}a{color:inherit}
+:focus-visible{outline:3px solid var(--accenthi);outline-offset:3px;border-radius:3px}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accenthi);outline-offset:2px}
+.skip{position:absolute;left:8px;top:-60px;background:#fff;color:#12305a;padding:12px 16px;font-weight:700;z-index:50;border-radius:6px}
+.skip:focus{top:8px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 var(--gut)}
+.small{font-size:var(--t-s);color:var(--muted)}
+/* shared panel look */
+.label,.form-card,.tw,.stamp,.prices,.steps li,.card{border:2px solid var(--text);border-radius:10px;background:var(--panel)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sec{padding:56px 0}.sec.tint{background:var(--tint)}
+.sec-head{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:28px}
+.sec-head p{max-width:46ch;margin:0;color:var(--muted)}
+.trk{font:600 var(--t-s)/1.3 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--kraftink);letter-spacing:.02em}
+/* sample banner + buttons */
+.sample{background:var(--kraft);color:#1b1206;font-size:var(--t-s);font-weight:600;padding:8px var(--gut);text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:8px;border:2px solid transparent;font:700 var(--t-b)/1.2 var(--font-t);text-decoration:none;cursor:pointer;text-align:center}
+.btn.pri{background:var(--accent);color:#fff}.btn.pri:hover{background:#b93a17}
+.btn.sec2{background:transparent;color:inherit;border-color:currentColor}
+.btn.sec2:hover{background:rgba(255,255,255,.12)}
+.sec .btn.sec2:hover{background:var(--tint)}
+.btn-row{display:flex;flex-wrap:wrap;gap:12px}
+/* header */
+.top{background:var(--band);color:var(--bandtext);position:sticky;top:0;z-index:20;border-bottom:1px solid rgba(255,255,255,.14)}
+.top .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.brand{font:800 1.125rem/1 var(--font-d);text-decoration:none;display:flex;align-items:center;min-height:56px;letter-spacing:-.01em}
+.nav{display:flex;gap:2px;overflow-x:auto;flex:1 1 100%;order:3;scrollbar-width:thin}
+.nav a{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 12px;text-decoration:none;font-weight:600;font-size:var(--t-s);color:var(--bandmuted);border-radius:6px}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.top .callnow{margin-left:auto;order:2;min-height:44px;padding:6px 14px;font-size:var(--t-s)}
+@media(max-width:859px){.nav{padding-right:32px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 32px),transparent)}}
+@media(min-width:860px){.nav{flex:1 1 auto;order:2;justify-content:center}.top .callnow{order:3}}
+/* hero */
+.hero{background:var(--band);color:var(--bandtext);overflow:hidden}
+.hero-top{padding:44px var(--gut) 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.hero h1{font-size:clamp(2.1rem,1.2rem + 4.6vw,3.25rem);max-width:17ch;color:#fff}
+.hero .tag{font:700 var(--t-m)/1.2 var(--font-d);color:var(--bandmuted);margin:16px 0 0}
+.hero .side{display:grid;gap:20px}
+.hero .lede{color:var(--bandmuted);max-width:52ch;margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:4px 14px;border-radius:999px;background:#fff;color:#12305a;font-weight:700;font-size:var(--t-s)}
+.pill i{width:10px;height:10px;border-radius:50%;background:#7a8499;flex:none}
+.pill.open i{background:var(--accent);box-shadow:0 0 0 3px rgba(209,67,29,.25)}
+.langs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.langs li{border:1px dashed rgba(255,255,255,.5);border-radius:6px;padding:5px 12px;font-size:var(--t-s);font-weight:600}
+.scene{display:block;width:100%;height:clamp(180px,36.67vw,560px)}
+@media(min-width:900px){.hero-top{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:48px;padding-top:56px}}
+@media(prefers-reduced-motion:no-preference){.receipt{animation:curl 3.2s ease-in-out infinite alternate;transform-origin:50% 0;transform-box:fill-box}
+@keyframes curl{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}}
+/* service labels */
+.grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:600px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.label{position:relative;padding:20px 20px 8px;overflow:hidden}
+.label::before{content:"";position:absolute;left:0;right:0;top:46px;border-top:2px dotted var(--line)}
+.label-h{display:flex;align-items:center;justify-content:space-between;gap:8px;height:34px;margin-bottom:22px}
+.label-h h3{font-size:var(--t-m)}
+.svc{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px;padding:14px 0;border-top:1px solid var(--line)}
+.svc:first-of-type{border-top:0}
+.svc svg{width:30px;height:30px;color:var(--kraftink);margin-top:2px}
+.svc h4{margin:0;font:700 var(--t-b)/1.25 var(--font-t)}
+.svc p{margin:2px 0 6px;color:var(--muted);font-size:var(--t-s)}
+.ask{display:inline-flex;align-items:center;min-height:44px;font-weight:700;font-size:var(--t-s);color:var(--accenthi);text-underline-offset:4px;background:none;border:0;padding:0;cursor:pointer;font-family:inherit}
+.svc .body{grid-column:2}
+/* checklist */
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:0 40px}
+@media(min-width:700px){.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.chk-g{margin-bottom:20px}
+.chk-g h3{font-size:var(--t-b);font-family:var(--font-t);font-weight:700;letter-spacing:0;margin-bottom:6px;border-bottom:2px solid var(--text);padding-bottom:6px}
+.chk{display:flex;gap:12px;align-items:flex-start;min-height:44px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{appearance:none;flex:none;width:24px;height:24px;margin:2px 0 0;border:2px solid var(--text);border-radius:5px;background:var(--panel);cursor:pointer;display:grid;place-content:center}
+.chk input:checked{background:var(--accent);border-color:var(--accent)}
+.chk input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.chk span{flex:1}
+.note{border:2px dashed var(--kraft);border-radius:10px;padding:14px 18px;background:var(--panel);margin-top:8px}
+/* itin */
+.itin{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media(min-width:800px){.itin{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.form-card{padding:20px}
+.form-card ul,.plain{margin:8px 0 0;padding-left:1.2em}
+.form-card li,.plain li{margin-bottom:6px}
+.itin h2+p{margin-top:16px}
+.form-card .tip{margin-top:14px}
+.fine{font-size:var(--t-s);color:var(--muted);border-left:3px solid var(--kraft);padding-left:12px;margin:12px 0 0}
+/* table */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:var(--t-b)}
+th,td{text-align:left;padding:12px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{background:var(--band);color:#fff;font-weight:700;font-size:var(--t-s);border-bottom:0}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
+tbody th{font-weight:700}
+caption{text-align:left;padding:0 0 8px;color:var(--muted);font-size:var(--t-s);caption-side:bottom;padding-top:8px}
+/* notary + money */
+.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:700px){.pair{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stamp{padding:20px}
+.stamp h3{margin-bottom:10px}
+/* pricing */
+.prices{list-style:none;margin:0;padding:0}
+.prices li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:14px 18px;border-bottom:1px dotted var(--line)}
+.prices li:last-child{border-bottom:0}
+.prices .nm{flex:1 1 180px;font-weight:600}
+.prices .pr{font:800 var(--t-m)/1 var(--font-d)}
+.prices .tg{font-size:var(--t-s);color:var(--kraftink);font-weight:600}
+@media(min-width:700px){.prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.prices li:nth-child(odd){border-right:1px dotted var(--line)}}
+/* steps */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:700px){.steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.steps li{padding:18px}
+.steps h3{margin:6px 0 8px}
+/* faq */
+.faq{max-width:860px}
+details{border-bottom:1px solid var(--line)}
+details:first-child{border-top:2px solid var(--text)}
+summary{cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-weight:700;padding:10px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:800 1.5rem/1 var(--font-d);color:var(--accenthi);flex:none}
+details[open] summary::after{content:"\2212"}
+details p{padding:0 0 16px;margin:0;color:var(--muted);max-width:68ch}
+/* form + hours */
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:900px){.split{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}.sticky{position:sticky;top:76px}}
+.fcol{max-width:640px}
+.fcol h2{margin-bottom:20px}
+#apptForm .btn{margin-top:14px}
+.f{margin-bottom:18px}
+label,.lbl{display:block;font-weight:700;margin-bottom:6px}
+.req{color:var(--accenthi)}
+input,select,textarea{width:100%;font:400 1rem/1.4 var(--font-t);color:var(--text);background:var(--panel);border:2px solid var(--text);border-radius:8px;padding:10px 12px;min-height:48px}
+textarea{min-height:120px;resize:vertical}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.err{color:var(--bad);font-weight:600;font-size:var(--t-s);margin:6px 0 0}
+/* Reserve one line per field error so showing one on blur never shifts the layout (it used to swallow the Submit click). */
+.f .err{min-height:1.55em}
+@media(max-width:560px){.f .err{min-height:3.1em}}
+#formErrors:empty{display:none}
+.hint{font-size:var(--t-s);color:var(--muted);margin:6px 0 0}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 16px}
+@media(min-width:520px){.fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.summary{border:2px solid var(--ok);border-radius:10px;padding:20px;background:var(--panel)}
+.summary dl{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:6px 14px;margin:12px 0}
+.summary dt{font-weight:700}.summary dd{margin:0;overflow-wrap:anywhere}
+.card{padding:20px}
+.hrs{width:100%;min-width:0;font-size:var(--t-b);margin:10px 0}
+.hrs th,.hrs td{padding:8px 0;border-bottom:1px dotted var(--line)}
+.hrs td{text-align:right}
+.hrs tr.today th,.hrs tr.today td{color:var(--accenthi);font-weight:700}
+.addr{font-style:normal;margin:10px 0}
+.contact{margin:0}
+.lnk+.contact,address+.contact{margin-top:10px}
+.lnk{display:inline-flex;align-items:center;min-height:44px;font-weight:700;text-underline-offset:4px}
+/* footer */
+.foot{background:var(--band);color:var(--bandtext);padding:48px 0 32px;border-top:6px solid var(--kraft)}
+.foot a{color:#fff}.foot .small{color:var(--bandmuted)}
+.fcols{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-bottom:28px}
+@media(min-width:700px){.fcols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.foot h2{font-size:var(--t-m);margin-bottom:10px}
+.foot address{font-style:normal}
+.disc{border-top:1px dashed rgba(255,255,255,.4);padding-top:16px;display:grid;gap:8px}
+.disc p{margin:0;font-size:var(--t-s);color:var(--bandmuted)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<div class="sample" id="sampleBanner" role="note" hidden></div>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#hero" id="brandLink"></a>
+    <nav class="nav" id="nav" aria-label="Main"></nav>
+    <a class="btn pri callnow" id="navCall" href="#"></a>
+  </div>
+</header>
+<main id="main">
+<section class="hero" id="hero" aria-labelledby="h1">
+  <div class="wrap hero-top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="tag">Tax &middot; Shipping &middot; Notary &middot; Money Transfer</p>
+    </div>
+    <div class="side">
+      <p class="lede">One counter for your tax return, your packages, your signatures and your transfers. Walk in, ask in your language, and leave knowing exactly what happens next.</p>
+      <div class="badges"><span class="pill" id="openBadge" role="status"></span><ul class="langs" id="langs" aria-label="Languages spoken"></ul></div>
+      <div class="btn-row"><a class="btn pri" href="#appointment">Request an appointment</a><a class="btn sec2" id="heroCall" href="#"></a></div>
+    </div>
+  </div>
+  <svg class="scene" viewBox="0 -20 1200 440" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Illustration of a shop counter with stacked parcels, an open tax folder, a notary seal stamp and a printer with a receipt">
+    <defs>
+      <linearGradient id="gWall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#234d86"/><stop offset="1" stop-color="#12305a"/></linearGradient>
+      <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a96d"/><stop offset="1" stop-color="#c9965a"/></linearGradient>
+      <linearGradient id="gFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3f70"/><stop offset="1" stop-color="#0e264a"/></linearGradient>
+      <linearGradient id="gBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7a56a"/><stop offset="1" stop-color="#b98348"/></linearGradient>
+      <linearGradient id="gPaper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6ecf6"/></linearGradient>
+    </defs>
+    <rect y="-20" width="1200" height="440" fill="url(#gWall)"/>
+    <g opacity=".9" transform="translate(70 0)"><rect x="70" y="40" width="250" height="150" rx="8" fill="#0e264a"/><rect x="82" y="52" width="226" height="126" rx="4" fill="#2f5f9f"/><path d="M82 52h113l-70 126H82z" fill="#ffffff" opacity=".12"/><path d="M60 40h270l-18 34H78z" fill="#e4572e"/><path d="M60 40h45l-8 34H78zM150 40h45l-8 34h-45zM240 40h45l-8 34h-45z" fill="#ffffff" opacity=".9"/></g>
+    <rect x="860" y="56" width="260" height="14" rx="4" fill="#c9965a"/><rect x="880" y="70" width="8" height="26" fill="#0e264a"/><rect x="1092" y="70" width="8" height="26" fill="#0e264a"/>
+    <rect x="900" y="30" width="46" height="26" rx="3" fill="#b98348"/><rect x="960" y="22" width="60" height="34" rx="3" fill="#d7a56a"/><rect x="1032" y="34" width="40" height="22" rx="3" fill="#b98348"/>
+    <rect y="330" width="1200" height="90" fill="url(#gFront)"/>
+    <rect y="326" width="1200" height="14" fill="url(#gTop)"/><rect y="326" width="1200" height="3" fill="#f0cf9f"/>
+    <g stroke="#3a6aa8" stroke-width="2" opacity=".6"><path d="M100 360v60M300 360v60M500 360v60M700 360v60M900 360v60M1100 360v60" stroke-dasharray="3 7"/></g>
+    <g transform="translate(70 0)"><ellipse cx="250" cy="334" rx="170" ry="8" fill="#0e264a" opacity=".35"/>
+    <g><path d="M110 330V250h150v80z" fill="url(#gBox)"/><path d="M110 250l24-18h150l-24 18z" fill="#e8bd86"/><path d="M260 250l24-18v80l-24 18z" fill="#a8733c"/><rect x="170" y="250" width="30" height="80" fill="#f3e6cf" opacity=".85"/><rect x="128" y="286" width="34" height="22" fill="#fff" opacity=".9"/><path d="M134 292h22M134 298h14" stroke="#14213a" stroke-width="2"/></g>
+    <g><path d="M240 250v-62h120v62z" fill="url(#gBox)"/><path d="M240 188l20-15h120l-20 15z" fill="#e8bd86"/><path d="M360 188l20-15v62l-20 15z" fill="#a8733c"/><rect x="290" y="188" width="24" height="62" fill="#f3e6cf" opacity=".85"/></g>
+    <g><path d="M150 232v-46h82v46z" fill="#c68f52"/><path d="M150 186l16-12h82l-16 12z" fill="#e8bd86"/><path d="M232 186l16-12v46l-16 12z" fill="#a8733c"/><rect x="180" y="186" width="18" height="46" fill="#f3e6cf" opacity=".85"/></g></g>
+    <ellipse cx="610" cy="334" rx="190" ry="8" fill="#0e264a" opacity=".35"/>
+    <g><path d="M440 328l30-96h280l30 96z" fill="#a8733c"/><path d="M440 328l30-96h140v96z" fill="#c9965a"/><path d="M455 322l22-80h130v80z" fill="url(#gPaper)"/><path d="M611 322V242h130l22 80z" fill="url(#gPaper)"/><path d="M611 242v80" stroke="#9aa8c0" stroke-width="2"/>
+    <g stroke="#9aa8c0" stroke-width="3" stroke-linecap="round"><path d="M490 262h96M486 276h96M482 290h96M478 304h60"/><path d="M630 262h96M630 276h110M630 290h96"/></g>
+    <rect x="632" y="298" width="46" height="14" rx="2" fill="#e4572e" opacity=".9"/><rect x="690" y="298" width="46" height="14" rx="2" fill="none" stroke="#12305a" stroke-width="2"/></g>
+    <g><path d="M450 330l30-98" stroke="#f0cf9f" stroke-width="3"/></g>
+    <ellipse cx="860" cy="334" rx="62" ry="7" fill="#0e264a" opacity=".35"/>
+    <g><rect x="816" y="316" width="88" height="14" rx="4" fill="#12305a" stroke="#6f93c8" stroke-width="2"/><rect x="838" y="270" width="44" height="46" rx="6" fill="#e4572e"/><rect x="838" y="270" width="12" height="46" rx="6" fill="#ff8a63" opacity=".7"/><rect x="848" y="236" width="24" height="36" rx="12" fill="#14213a"/><circle cx="860" cy="226" r="14" fill="#14213a"/>
+    <circle cx="990" cy="302" r="30" fill="#fff" opacity=".0"/></g>
+    <g><circle cx="860" cy="302" r="0" fill="none"/><circle cx="930" cy="318" r="22" fill="#e4572e" opacity=".92"/><circle cx="930" cy="318" r="16" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3"/><path d="M930 308l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z" fill="#fff"/></g>
+    <ellipse cx="1050" cy="334" rx="110" ry="8" fill="#0e264a" opacity=".35"/>
+    <g><path d="M960 330V270h180v60z" fill="#e9eef7"/><path d="M960 270l20-22h160l-0 22z" fill="#fff"/><path d="M1140 270V330l20-14v-44z" fill="#b9c5da"/><rect x="976" y="292" width="148" height="10" rx="3" fill="#14213a"/><rect x="976" y="310" width="30" height="8" rx="3" fill="#e4572e"/>
+    <g class="receipt"><path d="M1010 292V176h72v116z" fill="#fff"/><path d="M1010 176h72" stroke="#c9d3e6" stroke-width="2"/><path d="M1020 196h50M1020 210h36M1020 224h50M1020 238h28M1020 252h50" stroke="#9aa8c0" stroke-width="3" stroke-linecap="round"/><path d="M1010 176l-14-34c-6-14 10-22 20-10l8 12" fill="none" stroke="#fff" stroke-width="3"/><path d="M1082 292l-6-6-6 6-6-6-6 6-6-6-6 6-6-6-6 6-6-6v6z" fill="#fff"/></g></g>
+  </svg>
+</section>
+<section class="sec" id="services" aria-labelledby="h-services"><div class="wrap">
+  <div class="sec-head"><h2 id="h-services">Everything at one counter</h2><p>Fourteen services in four groups. Tap "Ask about this" and we will pre-fill your appointment request.</p></div>
+  <div class="grid2" id="svcGrid"></div>
+</div></section>
+
+<section class="sec tint" id="tax" aria-labelledby="h-tax"><div class="wrap">
+  <div class="sec-head"><h2 id="h-tax">Tax season: what to bring</h2><p>Tick items as you gather them. Nothing here is saved or sent.</p></div>
+  <div class="two" id="chkGrid"></div>
+  <div class="note"><strong>Hours in tax season.</strong> <span id="taxNote"></span></div>
+  <p class="fine" id="taxDisc"></p>
+</div></section>
+
+<section class="sec" id="itin" aria-labelledby="h-itin"><div class="wrap itin">
+  <div>
+    <h2 id="h-itin">ITIN help, step by step</h2>
+    <p>An Individual Taxpayer Identification Number is a nine-digit number the IRS issues to people who must file or be listed on a federal return but cannot get a Social Security number. You may need one if you must file a U.S. federal tax return, or are listed on one as a spouse or dependent, and cannot get a Social Security number.</p>
+    <p>The application is IRS Form W-7. We help you fill it in correctly, explain which documents the IRS accepts and how the form is filed with your return.</p>
+    <p id="itinTiming"></p>
+    <p id="caaLine"></p>
+    <p class="fine" id="itinDisc"></p>
+    <p class="fine" id="immDisc"></p>
+  </div>
+  <div class="form-card"><h3>Bring for your ITIN visit</h3><ul id="itinList"></ul>
+    <p class="small tip">Never enter bank, Social Security or ITIN numbers on this website.</p></div>
+</div></section>
+
+<section class="sec tint" id="shipping" aria-labelledby="h-ship"><div class="wrap">
+  <div class="sec-head"><h2 id="h-ship">Shipping: which carrier fits</h2><p>Rates are quoted in store, after we weigh and measure your package.</p></div>
+  <div class="tw" tabindex="0" role="region" aria-label="Carrier comparison table, scrolls sideways on small screens">
+    <table><thead><tr><th scope="col">Carrier</th><th scope="col">Best for</th><th scope="col">Domestic / international</th><th scope="col">Drop-off</th><th scope="col">Rates</th></tr></thead><tbody id="carrierRows"></tbody></table>
+  </div>
+  <p class="fine" id="carrierDisc"></p>
+</div></section>
+
+<section class="sec" id="notary" aria-labelledby="h-notary"><div class="wrap">
+  <div class="sec-head"><h2 id="h-notary">Notary and money transfer</h2><p>Two quick counter services. Both need you present with a valid photo ID.</p></div>
+  <div class="pair">
+    <div class="stamp"><h3>Notary Public</h3>
+      <ul class="plain" id="notaryList"></ul>
+      <p class="fine" id="notaryEn"></p><p class="fine" id="notaryEs" lang="es"></p></div>
+    <div class="stamp"><h3>Money transfer</h3>
+      <ul class="plain" id="moneyList"></ul>
+      <p class="fine" id="moneyDisc"></p></div>
+  </div>
+</div></section>
+
+<section class="sec tint" id="pricing" aria-labelledby="h-price"><div class="wrap">
+  <div class="sec-head"><h2 id="h-price">Prices, starting at</h2><p>Plain starting prices so there are no surprises at the counter.</p></div>
+  <ul class="prices" id="priceList"></ul>
+  <p class="fine" id="priceDisc"></p>
+</div></section>
+
+<section class="sec" id="how" aria-labelledby="h-how"><div class="wrap">
+  <div class="sec-head"><h2 id="h-how">How it works</h2></div>
+  <ol class="steps" id="stepList"></ol>
+</div></section>
+
+<section class="sec tint" id="faq" aria-labelledby="h-faq"><div class="wrap">
+  <div class="sec-head"><h2 id="h-faq">Questions we hear every day</h2></div>
+  <div class="faq" id="faqList"></div>
+</div></section>
+
+<section class="sec" id="appointment" aria-labelledby="h-form"><div class="wrap split">
+  <div class="fcol">
+    <h2 id="h-form">Request an appointment or ask for a quote</h2>
+    <div id="formMount">
+    <form id="apptForm" novalidate>
+      <div class="f"><label for="service">Service <span class="req">(required)</span></label><select id="service" name="service" aria-describedby="service-err" required></select><p class="err" id="service-err"></p></div>
+      <div class="f"><label for="fname">Full name <span class="req">(required)</span></label><input id="fname" name="fname" type="text" autocomplete="name" aria-describedby="fname-err"><p class="err" id="fname-err"></p></div>
+      <div class="fgrid">
+        <div class="f"><label for="phone">Phone <span class="req">(required)</span></label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" aria-describedby="phone-hint phone-err"><p class="hint" id="phone-hint">10 digits, or 11 starting with 1.</p><p class="err" id="phone-err"></p></div>
+        <div class="f"><label for="lang">Preferred language <span class="req">(required)</span></label><select id="lang" name="lang" aria-describedby="lang-err"></select><p class="err" id="lang-err"></p></div>
+        <div class="f"><label for="date">Preferred date (optional)</label><input id="date" name="date" type="date" aria-describedby="date-err"><p class="err" id="date-err"></p></div>
+        <div class="f"><label for="time">Preferred time (optional)</label><input id="time" name="time" type="time" aria-describedby="time-hint time-err"><p class="hint" id="time-hint">Pick a date first to see that day's hours.</p><p class="err" id="time-err"></p></div>
+      </div>
+      <div class="f"><label for="notes">Notes (optional)</label><textarea id="notes" name="notes" maxlength="500" aria-describedby="notes-count notes-err"></textarea><p class="hint" id="notes-count">0 / 500</p><p class="err" id="notes-err"></p></div>
+      <div id="formErrors" class="err" role="alert" aria-live="assertive"></div>
+      <p class="fine" id="privDisc"></p>
+      <button class="btn pri" type="submit">Review my request</button>
+    </form></div>
+  </div>
+  <aside class="card sticky" id="hours" aria-labelledby="h-hours">
+    <h3 id="h-hours">Hours and location</h3>
+    <table class="hrs"><tbody id="hoursRows"></tbody></table>
+    <p class="small" id="hoursNote"></p>
+    <address class="addr" id="addr"></address>
+    <a class="lnk" id="mapsLink" href="#" target="_blank" rel="noopener">Open in Maps</a>
+    <p class="contact"><a class="lnk" id="cardCall" href="#"></a></p>
+    <p class="contact"><a class="lnk" id="cardMail" href="#"></a></p>
+  </aside>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap">
+  <div class="fcols">
+    <div><h2 id="fName"></h2><address id="fAddr"></address><p class="contact"><a class="lnk" id="fCall" href="#"></a></p><p class="contact"><a class="lnk" id="fMail" href="#"></a></p></div>
+    <div><h2>Languages</h2><p id="fLangs"></p><p class="small" id="fServices"></p></div>
+  </div>
+  <div class="disc" id="discAll"></div>
+</div></footer>
+<script>
+{
+/* ---------- data ---------- */
+const CONFIG = {
+  name: "Diall Tax & Ship Center",
+  phoneDisplay: "(718) 555-0142",
+  phone: "+17185550142",
+  email: "hello@example.com",
+  address: "1234 Main Street, Bronx, NY 10451",
+  mapsQuery: "1234 Main Street, Bronx, NY 10451",
+  timeZone: "America/New_York",
+  hours: [
+    { label: "Monday to Friday", dow: [1, 2, 3, 4, 5], open: "09:00", close: "19:00" },
+    { label: "Saturday", dow: [6], open: "10:00", close: "17:00" },
+    { label: "Sunday", dow: [0], closed: true }
+  ],
+  taxSeasonNote: "Extended hours Jan–Apr",
+  languages: ["English", "Español", "Français"],
+  isSample: true,
+  isCAA: false,
+  moneyProvider: "Sample Remit Co.",
+  prices: {
+    personal: { label: "Personal tax return", amount: "$95" },
+    business: { label: "Business tax return", amount: "$250" },
+    itin: { label: "ITIN application assistance", amount: "$150", note: "our fee — the IRS charges nothing" },
+    books: { label: "Bookkeeping, monthly", amount: "$150" },
+    notary: { label: "Notary, per signer or oath", amount: "$2", legalMax: true },
+    bw: { label: "Printing, black and white, per page", amount: "$0.25" },
+    color: { label: "Printing, color, per page", amount: "$1.00" },
+    scan: { label: "Scanning, per page", amount: "$0.50" },
+    copy: { label: "Copies, black and white, per page", amount: "$0.15" }
+  }
+};
+
+const DISCLAIMERS = {
+  sample: "Sample information: the business name, contact details, hours and prices on this page are placeholders.",
+  tax: "We are an independent tax preparation business and are not affiliated with the IRS or the New York State Department of Taxation and Finance. Refund amounts and timing are decided by the IRS and New York State; we cannot guarantee them.",
+  itin: "We help you complete IRS Form W-7, which is generally filed with your federal tax return. The IRS charges no fee for an ITIN; our fee is for our help only. An ITIN is for federal tax purposes only. It does not authorize work in the U.S., does not change immigration status, and does not qualify you for Social Security benefits. " +
+    (CONFIG.isCAA
+      ? "We are an IRS Certifying Acceptance Agent and can verify certain original identity documents at our office."
+      : "We are not an IRS Certifying Acceptance Agent and cannot verify original documents. You must mail your original documents or certified copies to the IRS with your application, or have them verified at an IRS Taxpayer Assistance Center."),
+  immigration: "We do not provide immigration services or legal advice and cannot help with immigration forms. For immigration questions, talk to a licensed lawyer or a DOJ-accredited representative at a recognized nonprofit.",
+  notaryEn: "I am not an attorney licensed to practice law and may not give legal advice about immigration or any other legal matter or accept fees for legal advice.",
+  notaryEs: "No estoy facultado para ejercer la profesión de abogado y no puedo brindar asesoría legal sobre inmigración o ningún otro asunto legal como tampoco puedo cobrar honorarios por la asesoría legal.",
+  money: "Money transfers are provided by " + CONFIG.moneyProvider + ", licensed as a money transmitter by the New York State Department of Financial Services. We act as its agent under a written contract and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay.",
+  carrier: "FedEx, UPS, USPS and DHL are trademarks of their owners, named only to describe our services. We are an independent business, not an authorized or official outlet of, or affiliated with, any carrier.",
+  pricing: 'Prices marked "starting at" depend on how complex your return or order is; we tell you the final price before we begin. Notary fees are the maximum set by New York State law.',
+  privacy: "This form does not send or save anything; it only shows a summary on your screen. Never type Social Security, ITIN or bank numbers on this website."
+};
+
+const ICONS = {
+  tax: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h5"/>',
+  biz: '<path d="M4 20V9l8-5 8 5v11z"/><path d="M9 20v-6h6v6M8 11h2M14 11h2"/>',
+  id: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M6 16c.6-2 4.4-2 6 0M14 10h4M14 14h3"/>',
+  file: '<path d="M5 4h10l4 4v12H5z"/><path d="M8 13l2.5 2.5L16 10"/>',
+  book: '<path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M5 18a2 2 0 0 1 2-2h12M9 8h6"/>',
+  box: '<path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/>',
+  truck: '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  drop: '<path d="M4 13h5l1.5 2h3L15 13h5v6H4z"/><path d="M12 3v7M9 7l3 3 3-3"/>',
+  stamp: '<path d="M9 4h6v5l-1 3h3a2 2 0 0 1 2 2v2H5v-2a2 2 0 0 1 2-2h3L9 9z"/><path d="M4 21h16"/>',
+  money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9v.01M18 15v.01"/>',
+  print: '<path d="M7 9V3h10v6M7 17H4v-7h16v7h-3"/><rect x="7" y="14" width="10" height="7"/>',
+  copy: '<rect x="8" y="8" width="12" height="13" rx="1.5"/><path d="M16 8V4H4v13h4"/>'
+};
+
+const SERVICE_GROUPS = [
+  { id: "A", title: "Tax & Accounting", services: [
+    { name: "Personal Tax Preparation", icon: "tax", description: "Federal and New York State returns for individuals and families, checked line by line." },
+    { name: "Business Tax Preparation", icon: "biz", description: "Returns for sole proprietors, LLCs and small corporations, with your books in hand." },
+    { name: "ITIN Application Assistance", icon: "id", description: "Help completing Form W-7 and gathering the right identity documents." },
+    { name: "Tax Filing Services", icon: "file", description: "E-file your return, help you understand an IRS or state letter, or amend a past year." },
+    { name: "Bookkeeping", icon: "book", description: "Monthly records, categorized expenses and clean reports for your business." } ] },
+  { id: "B", title: "Shipping & Packages", services: [
+    { name: "FedEx Shipping", icon: "box", description: "Express and ground options, quoted in store once we weigh your package." },
+    { name: "UPS Shipping", icon: "truck", description: "Ground parcels and business shipments, packed at the counter." },
+    { name: "USPS Shipping", icon: "mail", description: "Letters, flats and light parcels, including tracked and insured mail." },
+    { name: "DHL International Shipping", icon: "globe", description: "Packages and documents overseas, with customs paperwork explained." },
+    { name: "Package Drop-Off Services", icon: "drop", description: "Already have a prepaid label? Ask us which carriers we can take it for." } ] },
+  { id: "C", title: "Notary & Money Transfer", services: [
+    { name: "Notary Public Services", icon: "stamp", description: "Signature notarizations while you are present with valid photo ID." },
+    { name: "Money Transfer Services", icon: "money", description: "Send money to family or partners, with fees and rates shown before you pay." } ] },
+  { id: "D", title: "Print & Office", services: [
+    { name: "Printing & Scanning", icon: "print", description: "Print forms and documents, scan to email, black and white or color." },
+    { name: "Copy Services", icon: "copy", description: "Quick copies of IDs, leases and paperwork, single sheets or stacks." } ] }
+];
+
+const OTHER_SERVICE = "Other / not sure";
+
+const NAV_LINKS = [
+  { label: "Services", target: "services" }, { label: "Tax season", target: "tax" }, { label: "ITIN", target: "itin" },
+  { label: "Shipping", target: "shipping" }, { label: "Notary", target: "notary" }, { label: "Prices", target: "pricing" },
+  { label: "FAQ", target: "faq" }, { label: "Hours", target: "hours" }
+];
+
+const CHECKLIST = [
+  { title: "Identity", items: ["Photo ID for you and your spouse", "SSN cards or ITIN letters for everyone on the return", "Dependents' dates of birth"] },
+  { title: "Income", items: ["W-2s from every employer", "1099s (NEC, MISC, K, INT, DIV, B, R, G)", "SSA-1099 for Social Security benefits", "1095-A if you had Marketplace health insurance"] },
+  { title: "Deductions and credits", items: ["1098 (mortgage interest), 1098-T (tuition), 1098-E (student loan interest)", "Childcare provider name, address, tax ID and amount paid", "Estimated tax payments for the tax year, including any made in January"] },
+  { title: "Last year and letters", items: ["Last year's return", "Any IRS or state letters", "IP PIN letter, if the IRS sent you one"] },
+  { title: "Self-employed", items: ["Income records and expense receipts", "Mileage log", "EIN, profit and loss statement, payroll reports"] },
+  { title: "Refund", items: ["Direct deposit: bring a voided check. Never type bank details on this website."] }
+];
+
+const ITIN_BRING = [
+  "A completed or blank Form W-7",
+  "Passport, or other IRS-accepted original documents or certified copies",
+  "Your federal tax return (the W-7 is generally filed together with it)",
+  "A second person's documents if you are applying for a spouse or dependent"
+];
+const ITIN_TIMING = "The IRS says to allow about 7 weeks (9 to 11 weeks from January 15 to April 30, or if you apply from abroad). An ITIN expires if it is not used on a federal tax return for 3 tax years in a row.";
+const ITIN_ORIGINALS_LINE = CONFIG.isCAA
+  ? "We are an IRS Certifying Acceptance Agent and can verify your original documents so in many cases you do not have to mail them."
+  : "We cannot check your original documents ourselves. You can mail your originals or certified copies to the IRS with your application, or take them to an IRS Taxpayer Assistance Center.";
+
+const CARRIERS = [
+  { name: "FedEx", bestFor: "Time-sensitive and express packages", coverage: "Domestic and international", dropOff: "Ask us about drop-off" },
+  { name: "UPS", bestFor: "Ground parcels and small-business shipping", coverage: "Domestic and international", dropOff: "Ask us about drop-off" },
+  { name: "USPS", bestFor: "Letters, flats and lightweight parcels", coverage: "Domestic and international", dropOff: "Ask us about stamps and mail" },
+  { name: "DHL", bestFor: "Overseas packages and documents", coverage: "International", dropOff: "Ask us about drop-off" }
+];
+
+const notaryFee = CONFIG.prices.notary.amount;
+const NOTARY_POINTS = [
+  "Bring a valid, unexpired photo ID.",
+  "Every signer must be present. We cannot notarize for someone who is not in the room.",
+  "Do not sign until we ask you to.",
+  "Fee: " + notaryFee + " per signer for an acknowledgment, or " + notaryFee + " per oath or affirmation. This is the maximum set by New York State law."
+];
+const MONEY_POINTS = [
+  "Bring a valid photo ID.",
+  "Have the receiver's full name and details ready.",
+  "Your transfer is handled by " + CONFIG.moneyProvider + ".",
+  "You see the fee and exchange rate before you pay."
+];
+
+const STEPS = [
+  { title: "Tell us what you need", text: "Fill in the form below or call. Pick your language and a day that suits you." },
+  { title: "Bring your papers", text: "Use the checklist above. If something is missing, we will tell you before you come back." },
+  { title: "Leave with a clear next step", text: "We prepare, pack, notarize or print at the counter, and confirm your price first." }
+];
+
+const FAQ = [
+  { q: "Do I need an appointment?", a: "Walk-ins are welcome for shipping, printing, copies and notary. For tax returns, an appointment saves you waiting. Use the form below or call us." },
+  { q: "Which languages do you speak?", a: "We speak " + CONFIG.languages.join(", ") + ". Choose your language in the form and we will match you with a team member." },
+  { q: "How much will my tax return cost?", a: "Prices start at the amounts listed above, and your final price depends on how complex your return is. We confirm it before we begin." },
+  { q: "What ID does the notary need?", a: "A valid, unexpired government photo ID. The signer must be present, and you must not sign the document ahead of time unless we tell you to." },
+  { q: "Can I file taxes without a Social Security number?", a: "Yes. If you cannot get a Social Security number, you may be able to file with an ITIN. Bring your passport and tax documents and we will help you apply." },
+  { q: "What if I'm missing a document?", a: "Bring what you have. We will tell you what is missing before we start." },
+  { q: "Can you help with immigration forms?", a: "No. We do not provide immigration services or legal advice. For immigration questions, please speak with a licensed attorney or a DOJ-accredited representative." },
+  { q: "Does this website send my request?", a: "No. The form only shows a summary on your screen. Please call or visit us to confirm your request." }
+];
+
+/* ---------- pure helpers ---------- */
+const esc = (value) => String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+const listItems = (texts) => texts.map((text) => "<li>" + esc(text) + "</li>").join("");
+const iconSvg = (name) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ICONS[name] + "</svg>";
+
+const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+const LAST_SLOT_BUFFER_MIN = 15;
+const toMinutes = (hhmm) => { const [hours, minutes] = hhmm.split(":").map(Number); return hours * 60 + minutes; };
+// Hours are the shop's, not the visitor's, so "open now" always uses CONFIG.timeZone.
+const shopNow = () => {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: CONFIG.timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (type) => parts.find((p) => p.type === type).value;
+  return { dow: WEEKDAY_INDEX[part("weekday")], minutes: Number(part("hour")) * 60 + Number(part("minute")), iso: part("year") + "-" + part("month") + "-" + part("day") };
+};
+const hoursFor = (dow) => CONFIG.hours.find((row) => row.dow.includes(dow));
+const weekdayOfIso = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+const formatTime12 = (hhmm) => {
+  const total = toMinutes(hhmm), hour = Math.floor(total / 60), minute = total % 60;
+  return ((hour + 11) % 12 + 1) + (minute ? ":" + String(minute).padStart(2, "0") : "") + (hour < 12 ? " am" : " pm");
+};
+const hoursText = (row) => (row.closed ? "Closed" : formatTime12(row.open) + " to " + formatTime12(row.close));
+const isOpenAt = (row, minutes) => Boolean(row) && !row.closed && minutes >= toMinutes(row.open) && minutes < toMinutes(row.close);
+
+/* ---------- DOM helpers ---------- */
+const byId = (id) => document.getElementById(id);
+const setHtml = (id, html) => { byId(id).innerHTML = html; };
+const setText = (id, text) => { byId(id).textContent = text; };
+const setLink = (id, href, text) => { const link = byId(id); link.href = href; link.textContent = text; };
+const setPhoneLink = (id) => setLink(id, "tel:" + CONFIG.phone, "Call " + CONFIG.phoneDisplay);
+const setMailLink = (id) => setLink(id, "mailto:" + CONFIG.email, "Email " + CONFIG.email);
+
+/* ---------- renderers, in page order ---------- */
+const renderChrome = () => {
+  document.title = CONFIG.name;
+  byId("sampleBanner").hidden = !CONFIG.isSample;
+  setText("sampleBanner", DISCLAIMERS.sample);
+  setText("brandLink", CONFIG.name);
+  setHtml("nav", NAV_LINKS.map((link) => '<a href="#' + esc(link.target) + '">' + esc(link.label) + "</a>").join(""));
+  setPhoneLink("navCall");
+};
+
+const renderHero = () => {
+  setText("h1", CONFIG.name);
+  setHtml("langs", listItems(CONFIG.languages));
+  setPhoneLink("heroCall");
+};
+
+const serviceCard = (service) =>
+  '<div class="svc">' + iconSvg(service.icon) + "<div><h4>" + esc(service.name) + "</h4><p>" + esc(service.description) + '</p>' +
+  '<button type="button" class="ask" data-service="' + esc(service.name) + '">Ask about this<span class="sr">: ' + esc(service.name) + "</span></button></div></div>";
+
+const renderServices = () => {
+  setHtml("svcGrid", SERVICE_GROUPS.map((group) =>
+    '<article class="label" aria-labelledby="g-' + esc(group.id) + '"><div class="label-h"><h3 id="g-' + esc(group.id) + '">' + esc(group.title) + '</h3><span class="trk" aria-hidden="true">LABEL ' + esc(group.id) + "</span></div>" +
+    group.services.map(serviceCard).join("") + "</article>").join(""));
+};
+
+const renderTax = () => {
+  setHtml("chkGrid", CHECKLIST.map((group, g) => '<div class="chk-g"><h3>' + esc(group.title) + "</h3>" +
+    group.items.map((item, i) => '<label class="chk" for="c' + g + "_" + i + '"><input type="checkbox" id="c' + g + "_" + i + '"><span>' + esc(item) + "</span></label>").join("") + "</div>").join(""));
+  setText("taxNote", CONFIG.taxSeasonNote + ". See the hours card below for the regular week.");
+  setText("taxDisc", DISCLAIMERS.tax);
+};
+
+const renderItin = () => {
+  setText("itinTiming", ITIN_TIMING);
+  setText("caaLine", ITIN_ORIGINALS_LINE);
+  setText("itinDisc", DISCLAIMERS.itin);
+  setText("immDisc", DISCLAIMERS.immigration);
+  setHtml("itinList", listItems(ITIN_BRING));
+};
+
+const renderShipping = () => {
+  setHtml("carrierRows", CARRIERS.map((carrier) =>
+    '<tr><th scope="row">' + esc(carrier.name) + "</th><td>" + esc(carrier.bestFor) + "</td><td>" + esc(carrier.coverage) + "</td><td>" + esc(carrier.dropOff) + "</td><td>Quoted in store</td></tr>").join(""));
+  setText("carrierDisc", DISCLAIMERS.carrier);
+};
+
+const renderNotaryAndMoney = () => {
+  setHtml("notaryList", listItems(NOTARY_POINTS));
+  setText("notaryEn", DISCLAIMERS.notaryEn);
+  setText("notaryEs", DISCLAIMERS.notaryEs);
+  setHtml("moneyList", listItems(MONEY_POINTS));
+  setText("moneyDisc", DISCLAIMERS.money);
+};
+
+// The notary fee is a legal maximum, so it is never labelled "starting at" or "sample".
+const priceTag = (price) => price.legalMax
+  ? "maximum set by NY law"
+  : "starting at" + (price.note ? ", " + price.note : "") + (CONFIG.isSample ? " (sample)" : "");
+
+const renderPricing = () => {
+  setHtml("priceList", Object.values(CONFIG.prices).map((price) =>
+    '<li><span class="nm">' + esc(price.label) + '</span><span class="pr">' + esc(price.amount) + '</span><span class="tg">' + esc(priceTag(price)) + "</span></li>").join(""));
+  setText("priceDisc", DISCLAIMERS.pricing);
+};
+
+const renderStepsAndFaq = () => {
+  setHtml("stepList", STEPS.map((step, i) =>
+    '<li><span class="trk">STEP ' + (i + 1) + " OF " + STEPS.length + "</span><h3>" + esc(step.title) + "</h3><p>" + esc(step.text) + "</p></li>").join(""));
+  setHtml("faqList", FAQ.map((item) => "<details><summary>" + esc(item.q) + "</summary><p>" + esc(item.a) + "</p></details>").join(""));
+};
+
+const renderFormOptions = () => {
+  const option = (value) => '<option value="' + esc(value) + '">' + esc(value) + "</option>";
+  setHtml("service", '<option value="">Choose a service</option>' +
+    SERVICE_GROUPS.map((group) => '<optgroup label="' + esc(group.title) + '">' + group.services.map((service) => option(service.name)).join("") + "</optgroup>").join("") +
+    option(OTHER_SERVICE));
+  setHtml("lang", '<option value="">Choose a language</option>' + CONFIG.languages.map(option).join(""));
+  setText("privDisc", DISCLAIMERS.privacy);
+};
+
+const renderHours = () => {
+  setHtml("hoursRows", CONFIG.hours.map((row) =>
+    '<tr data-dow="' + row.dow.join(",") + '"><th scope="row">' + esc(row.label) + "</th><td>" + esc(hoursText(row)) + "</td></tr>").join(""));
+  setText("hoursNote", CONFIG.taxSeasonNote + (CONFIG.isSample ? " (sample hours)" : ""));
+  setText("addr", CONFIG.address);
+  byId("mapsLink").href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(CONFIG.mapsQuery);
+  setPhoneLink("cardCall");
+  setMailLink("cardMail");
+};
+
+const renderFooter = () => {
+  setText("fName", CONFIG.name);
+  setText("fAddr", CONFIG.address);
+  setPhoneLink("fCall");
+  setMailLink("fMail");
+  setText("fLangs", "We speak " + CONFIG.languages.join(", ") + ".");
+  setText("fServices", "Tax · Shipping · Notary · Money Transfer");
+  setHtml("discAll", Object.entries(DISCLAIMERS)
+    .filter(([key]) => key !== "sample" || CONFIG.isSample)
+    .map(([key, text]) => "<p" + (key === "notaryEs" ? ' lang="es"' : "") + ">" + esc(text) + "</p>").join(""));
+};
+
+const renderOpenStatus = () => {
+  const now = shopNow(), row = hoursFor(now.dow);
+  const open = isOpenAt(row, now.minutes);
+  const badge = byId("openBadge");
+  badge.className = "pill" + (open ? " open" : "");
+  badge.innerHTML = "<i></i>" + (open ? "Open now, until " + esc(formatTime12(row.close)) : "Closed now");
+  document.querySelectorAll("#hoursRows tr").forEach((tr) => tr.classList.toggle("today", tr.dataset.dow.split(",").includes(String(now.dow))));
+};
+
+/* ---------- form: pure validators, then DOM effects ---------- */
+const FIELD_IDS = ["service", "fname", "phone", "lang", "date", "time", "notes"];
+const NOTES_MAX = 500;
+
+// Each validator takes the field value (and all values) and returns an error message, or "" when valid.
+const validators = {
+  service: (value) => (value ? "" : "Please choose a service."),
+  fname: (value) => { const length = value.trim().length; return length >= 2 && length <= 80 ? "" : "Enter your full name, 2 to 80 characters."; },
+  phone: (value) => { const digits = value.replace(/\D/g, ""); return digits.length === 10 || (digits.length === 11 && digits[0] === "1") ? "" : "Enter 10 digits, or 11 digits starting with 1."; },
+  lang: (value) => (value ? "" : "Please choose a language."),
+  date: (value) => {
+    if (!value) return "";
+    if (value < shopNow().iso) return "Choose today or a later date.";
+    const row = hoursFor(weekdayOfIso(value));
+    return row && row.closed ? "We are closed that day. Please choose another date." : "";
+  },
+  time: (value, all) => {
+    if (!value) return "";
+    if (!all.date) return "Choose a date first, then a time.";
+    const row = hoursFor(weekdayOfIso(all.date));
+    if (!row || row.closed) return "";
+    const minutes = toMinutes(value);
+    return minutes >= toMinutes(row.open) && minutes <= toMinutes(row.close) - LAST_SLOT_BUFFER_MIN ? "" : "That day we are open " + hoursText(row) + ". Choose a time inside those hours.";
+  },
+  notes: (value) => (/\d{9}/.test(value.replace(/[\s-]/g, "")) ? "Please don't include SSN, ITIN or bank numbers." : "")
+};
+
+const readValues = () => Object.fromEntries(FIELD_IDS.map((id) => [id, byId(id).value]));
+
+const showError = (id, message) => {
+  byId(id + "-err").textContent = message;
+  if (message) byId(id).setAttribute("aria-invalid", "true"); else byId(id).removeAttribute("aria-invalid");
+};
+
+const validateField = (id) => {
+  const message = validators[id](byId(id).value, readValues());
+  showError(id, message);
+  return message;
+};
+
+const buildSummary = () => {
+  const value = (id) => byId(id).value.trim();
+  const rows = [["Service", value("service")], ["Name", value("fname")], ["Phone", value("phone")], ["Language", value("lang")],
+    ["Date", value("date") || "Not chosen"], ["Time", value("time") || "Not chosen"], ["Notes", value("notes") || "None"]];
+  const box = document.createElement("div");
+  box.className = "summary"; box.setAttribute("role", "status"); box.tabIndex = -1;
+  box.innerHTML = "<h3>Your request summary</h3><dl>" + rows.map(([term, detail]) => "<dt>" + esc(term) + "</dt><dd>" + esc(detail) + "</dd>").join("") + "</dl>" +
+    "<p><strong>Your request has NOT been sent online.</strong> Please call " + esc(CONFIG.phoneDisplay) + " or visit " + esc(CONFIG.address) + " to confirm.</p>" +
+    '<div class="btn-row"><a class="btn pri" href="tel:' + esc(CONFIG.phone) + '">Call ' + esc(CONFIG.phoneDisplay) + '</a><button type="button" class="btn sec2" id="editReq">Edit request</button></div>';
+  return box;
+};
+
+// The form never submits anywhere: it only swaps itself for an on-screen summary.
+const bindForm = () => {
+  const form = byId("apptForm"), mount = byId("formMount"), notes = byId("notes"), date = byId("date");
+  date.min = shopNow().iso;
+  notes.addEventListener("input", () => { setText("notes-count", notes.value.length + " / " + NOTES_MAX); });
+  FIELD_IDS.forEach((id) => byId(id).addEventListener("blur", () => {
+    if (byId(id).value || byId(id).hasAttribute("aria-invalid")) validateField(id);
+  }));
+  date.addEventListener("change", () => { validateField("date"); if (byId("time").value) validateField("time"); });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const invalid = FIELD_IDS.filter(validateField);
+    setText("formErrors", invalid.length ? "Please fix " + invalid.length + (invalid.length === 1 ? " field" : " fields") + " below." : "");
+    if (invalid.length) { byId(invalid[0]).focus(); return; }
+    const summary = buildSummary();
+    mount.replaceChildren(summary);
+    summary.focus();
+    byId("editReq").addEventListener("click", () => { mount.replaceChildren(form); byId("service").focus(); });
+  });
+};
+
+const bindAskButtons = () => {
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-service]");
+    if (!button) return;
+    byId("service").value = button.dataset.service;
+    showError("service", "");
+    byId("appointment").scrollIntoView();
+    byId("service").focus({ preventScroll: true });
+  });
+};
+
+/* ---------- start ---------- */
+const init = () => {
+  renderChrome();
+  renderHero();
+  renderServices();
+  renderTax();
+  renderItin();
+  renderShipping();
+  renderNotaryAndMoney();
+  renderPricing();
+  renderStepsAndFaq();
+  renderFormOptions();
+  renderHours();
+  renderFooter();
+  renderOpenStatus();
+  bindForm();
+  bindAskButtons();
+  setInterval(renderOpenStatus, 60000);
+};
+init();
+}
+</script>
+</body>
+</html>
