@@ -26,7 +26,8 @@ Every business detail lives in the `CONFIG` object at the top of the `<script>` 
 | `languages` | Languages spoken at the counter |
 | `prices` | Your "starting at" prices |
 | `isCAA` | `true` only if you are an IRS Certifying Acceptance Agent |
-| `moneyProvider` | The licensed money transmitter you are an agent of |
+| `moneyProvider`, `moneyProviderLegal`, `moneyProviderNmls` | The licensed money transmitter you are an agent of (currently SikaCash) |
+| `uspsApprovedProvider` | `true` if you are a USPS Approved Postal Provider |
 | `isSample` | Set to `false` once everything above is real; this hides the sample banner |
 
 Legal and disclaimer wording lives in the `DISCLAIMERS` object. Read `docs/compliance-notes.md` before you change it.

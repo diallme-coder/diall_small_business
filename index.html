@@ -42,7 +42,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 .sec{padding:56px 0}.sec.tint{background:var(--tint)}
 .sec-head{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:end;justify-content:space-between;margin-bottom:28px}
 .sec-head p{max-width:46ch;margin:0;color:var(--muted)}
-.trk{font:600 var(--t-s)/1.3 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--kraftink);letter-spacing:.02em}
+.trk{font:600 var(--t-s)/1.3 var(--font-t);color:var(--kraftink)}
 /* sample banner + buttons */
 .sample{background:var(--kraft);color:#1b1206;font-size:var(--t-s);font-weight:600;padding:8px var(--gut);text-align:center}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:8px;border:2px solid transparent;font:700 var(--t-b)/1.2 var(--font-t);text-decoration:none;cursor:pointer;text-align:center}
@@ -63,8 +63,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 @media(min-width:860px){.nav{flex:1 1 auto;order:2;justify-content:center}.top .callnow{order:3}}
 /* hero */
 .hero{background:var(--band);color:var(--bandtext);overflow:hidden}
-.hero-top{padding:44px var(--gut) 28px;display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.hero{display:flex;flex-direction:column}
+.hero-top{display:contents}
+.hero .head{order:1;padding:44px var(--gut) 20px}
+.hero .scene{order:2}
+.hero .side{order:3;padding:24px var(--gut) 36px}
 .hero h1{font-size:clamp(2.1rem,1.2rem + 4.6vw,3.25rem);max-width:17ch;color:#fff}
+.hero .head{display:flex;flex-direction:column;align-items:flex-start}
 .hero .tag{font:700 var(--t-m)/1.2 var(--font-d);color:var(--bandmuted);margin:16px 0 0}
 .hero .side{display:grid;gap:20px}
 .hero .lede{color:var(--bandmuted);max-width:52ch;margin:0}
@@ -74,8 +79,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 .pill.open i{background:var(--accent);box-shadow:0 0 0 3px rgba(209,67,29,.25)}
 .langs{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
 .langs li{border:1px dashed rgba(255,255,255,.5);border-radius:6px;padding:5px 12px;font-size:var(--t-s);font-weight:600}
-.scene{display:block;width:100%;height:clamp(180px,36.67vw,560px)}
-@media(min-width:900px){.hero-top{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:48px;padding-top:56px}}
+.scene{display:block;width:100%;height:auto;aspect-ratio:1200/440;max-height:560px;overflow:visible}
+@media(min-width:900px){.hero{display:block}
+.hero-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);column-gap:48px;align-items:stretch;padding-top:56px;padding-bottom:36px}
+.hero .head,.hero .side{padding:0}
+.hero .head{justify-content:space-between}
+.hero h1{font-size:clamp(2.75rem,5vw,4rem);max-width:12ch}
+.hero .tag{margin-top:24px}}
 @media(prefers-reduced-motion:no-preference){.receipt{animation:curl 3.2s ease-in-out infinite alternate;transform-origin:50% 0;transform-box:fill-box}
 @keyframes curl{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}}
 /* service labels */
@@ -204,7 +214,7 @@ input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{b
 <main id="main">
 <section class="hero" id="hero" aria-labelledby="h1">
   <div class="wrap hero-top">
-    <div>
+    <div class="head">
       <h1 id="h1"></h1>
       <p class="tag">Tax &middot; Shipping &middot; Notary &middot; Money Transfer</p>
     </div>
@@ -214,20 +224,20 @@ input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{b
       <div class="btn-row"><a class="btn pri" href="#appointment">Request an appointment</a><a class="btn sec2" id="heroCall" href="#"></a></div>
     </div>
   </div>
-  <svg class="scene" viewBox="0 -20 1200 440" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Illustration of a shop counter with stacked parcels, an open tax folder, a notary seal stamp and a printer with a receipt">
+  <svg class="scene" viewBox="0 -20 1200 440" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Illustration of a shop counter with stacked parcels, an open tax folder, a notary seal stamp and a printer with a receipt">
     <defs>
-      <linearGradient id="gWall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#234d86"/><stop offset="1" stop-color="#12305a"/></linearGradient>
+      <linearGradient id="gWall" gradientUnits="userSpaceOnUse" x1="0" y1="-20" x2="1200" y2="420"><stop offset="0" stop-color="#234d86"/><stop offset="1" stop-color="#12305a"/></linearGradient>
       <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9a96d"/><stop offset="1" stop-color="#c9965a"/></linearGradient>
       <linearGradient id="gFront" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b3f70"/><stop offset="1" stop-color="#0e264a"/></linearGradient>
       <linearGradient id="gBox" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d7a56a"/><stop offset="1" stop-color="#b98348"/></linearGradient>
       <linearGradient id="gPaper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6ecf6"/></linearGradient>
     </defs>
-    <rect y="-20" width="1200" height="440" fill="url(#gWall)"/>
+    <rect x="-3000" y="-20" width="7200" height="440" fill="url(#gWall)"/>
     <g opacity=".9" transform="translate(70 0)"><rect x="70" y="40" width="250" height="150" rx="8" fill="#0e264a"/><rect x="82" y="52" width="226" height="126" rx="4" fill="#2f5f9f"/><path d="M82 52h113l-70 126H82z" fill="#ffffff" opacity=".12"/><path d="M60 40h270l-18 34H78z" fill="#e4572e"/><path d="M60 40h45l-8 34H78zM150 40h45l-8 34h-45zM240 40h45l-8 34h-45z" fill="#ffffff" opacity=".9"/></g>
     <rect x="860" y="56" width="260" height="14" rx="4" fill="#c9965a"/><rect x="880" y="70" width="8" height="26" fill="#0e264a"/><rect x="1092" y="70" width="8" height="26" fill="#0e264a"/>
     <rect x="900" y="30" width="46" height="26" rx="3" fill="#b98348"/><rect x="960" y="22" width="60" height="34" rx="3" fill="#d7a56a"/><rect x="1032" y="34" width="40" height="22" rx="3" fill="#b98348"/>
-    <rect y="330" width="1200" height="90" fill="url(#gFront)"/>
-    <rect y="326" width="1200" height="14" fill="url(#gTop)"/><rect y="326" width="1200" height="3" fill="#f0cf9f"/>
+    <rect x="-3000" y="330" width="7200" height="90" fill="url(#gFront)"/>
+    <rect x="-3000" y="326" width="7200" height="14" fill="url(#gTop)"/><rect x="-3000" y="326" width="7200" height="3" fill="#f0cf9f"/>
     <g stroke="#3a6aa8" stroke-width="2" opacity=".6"><path d="M100 360v60M300 360v60M500 360v60M700 360v60M900 360v60M1100 360v60" stroke-dasharray="3 7"/></g>
     <g transform="translate(70 0)"><ellipse cx="250" cy="334" rx="170" ry="8" fill="#0e264a" opacity=".35"/>
     <g><path d="M110 330V250h150v80z" fill="url(#gBox)"/><path d="M110 250l24-18h150l-24 18z" fill="#e8bd86"/><path d="M260 250l24-18v80l-24 18z" fill="#a8733c"/><rect x="170" y="250" width="30" height="80" fill="#f3e6cf" opacity=".85"/><rect x="128" y="286" width="34" height="22" fill="#fff" opacity=".9"/><path d="M134 292h22M134 298h14" stroke="#14213a" stroke-width="2"/></g>
@@ -365,8 +375,11 @@ const CONFIG = {
   taxSeasonNote: "Extended hours Jan–Apr",
   languages: ["English", "Español", "Français"],
   isSample: true,
-  isCAA: false,
-  moneyProvider: "Sample Remit Co.",
+  isCAA: true,
+  moneyProvider: "SikaCash",
+  moneyProviderLegal: "Africa Remittance Company LLC",
+  moneyProviderNmls: "1571998",
+  uspsApprovedProvider: true,
   prices: {
     personal: { label: "Personal tax return", amount: "$95" },
     business: { label: "Business tax return", amount: "$250" },
@@ -390,8 +403,12 @@ const DISCLAIMERS = {
   immigration: "We do not provide immigration services or legal advice and cannot help with immigration forms. For immigration questions, talk to a licensed lawyer or a DOJ-accredited representative at a recognized nonprofit.",
   notaryEn: "I am not an attorney licensed to practice law and may not give legal advice about immigration or any other legal matter or accept fees for legal advice.",
   notaryEs: "No estoy facultado para ejercer la profesión de abogado y no puedo brindar asesoría legal sobre inmigración o ningún otro asunto legal como tampoco puedo cobrar honorarios por la asesoría legal.",
-  money: "Money transfers are provided by " + CONFIG.moneyProvider + ", licensed as a money transmitter by the New York State Department of Financial Services. We act as its agent under a written contract and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay.",
-  carrier: "FedEx, UPS, USPS and DHL are trademarks of their owners, named only to describe our services. We are an independent business, not an authorized or official outlet of, or affiliated with, any carrier.",
+  money: "Money transfers are provided by " + CONFIG.moneyProvider + " (" + CONFIG.moneyProviderLegal + ", NMLS ID " + CONFIG.moneyProviderNmls + "), a licensed money transmitter. We act as its agent under a written contract and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay. You can look up its licenses on NMLS Consumer Access (nmlsconsumeraccess.org).",
+  carrier: (CONFIG.uspsApprovedProvider ? "We are a USPS Approved Postal Provider. " : "") +
+    "FedEx, UPS, USPS and DHL are trademarks of their owners, named only to describe our services. " +
+    (CONFIG.uspsApprovedProvider
+      ? "For FedEx, UPS and DHL we are an independent business, not an authorized or official outlet of, or affiliated with, those carriers."
+      : "We are an independent business, not an authorized or official outlet of, or affiliated with, any carrier."),
   pricing: 'Prices marked "starting at" depend on how complex your return or order is; we tell you the final price before we begin. Notary fees are the maximum set by New York State law.',
   privacy: "This form does not send or save anything; it only shows a summary on your screen. Never type Social Security, ITIN or bank numbers on this website."
 };
@@ -459,13 +476,13 @@ const ITIN_BRING = [
 ];
 const ITIN_TIMING = "The IRS says to allow about 7 weeks (9 to 11 weeks from January 15 to April 30, or if you apply from abroad). An ITIN expires if it is not used on a federal tax return for 3 tax years in a row.";
 const ITIN_ORIGINALS_LINE = CONFIG.isCAA
-  ? "We are an IRS Certifying Acceptance Agent and can verify your original documents so in many cases you do not have to mail them."
+  ? "We are an IRS Certifying Acceptance Agent and can verify certain original identity documents at our office, so in many cases you do not have to mail them."
   : "We cannot check your original documents ourselves. You can mail your originals or certified copies to the IRS with your application, or take them to an IRS Taxpayer Assistance Center.";
 
 const CARRIERS = [
   { name: "FedEx", bestFor: "Time-sensitive and express packages", coverage: "Domestic and international", dropOff: "Ask us about drop-off" },
   { name: "UPS", bestFor: "Ground parcels and small-business shipping", coverage: "Domestic and international", dropOff: "Ask us about drop-off" },
-  { name: "USPS", bestFor: "Letters, flats and lightweight parcels", coverage: "Domestic and international", dropOff: "Ask us about stamps and mail" },
+  { name: "USPS", bestFor: "Letters, flats and lightweight parcels", coverage: "Domestic and international", dropOff: CONFIG.uspsApprovedProvider ? "USPS Approved Postal Provider: stamps and mail at our counter" : "Ask us about stamps and mail" },
   { name: "DHL", bestFor: "Overseas packages and documents", coverage: "International", dropOff: "Ask us about drop-off" }
 ];
 
@@ -553,7 +570,7 @@ const serviceCard = (service) =>
 
 const renderServices = () => {
   setHtml("svcGrid", SERVICE_GROUPS.map((group) =>
-    '<article class="label" aria-labelledby="g-' + esc(group.id) + '"><div class="label-h"><h3 id="g-' + esc(group.id) + '">' + esc(group.title) + '</h3><span class="trk" aria-hidden="true">LABEL ' + esc(group.id) + "</span></div>" +
+    '<article class="label" aria-labelledby="g-' + esc(group.id) + '"><div class="label-h"><h3 id="g-' + esc(group.id) + '">' + esc(group.title) + '</h3><span class="trk">' + group.services.length + " services</span></div>" +
     group.services.map(serviceCard).join("") + "</article>").join(""));
 };
 
@@ -599,7 +616,7 @@ const renderPricing = () => {
 
 const renderStepsAndFaq = () => {
   setHtml("stepList", STEPS.map((step, i) =>
-    '<li><span class="trk">STEP ' + (i + 1) + " OF " + STEPS.length + "</span><h3>" + esc(step.title) + "</h3><p>" + esc(step.text) + "</p></li>").join(""));
+    '<li><span class="trk">Step ' + (i + 1) + " of " + STEPS.length + "</span><h3>" + esc(step.title) + "</h3><p>" + esc(step.text) + "</p></li>").join(""));
   setHtml("faqList", FAQ.map((item) => "<details><summary>" + esc(item.q) + "</summary><p>" + esc(item.a) + "</p></details>").join(""));
 };
 
