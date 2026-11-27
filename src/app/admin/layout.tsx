@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import { requireStaff } from "@/lib/auth";
+import { AdminNav } from "@/components/shell/AdminNav";
+
+export const metadata: Metadata = { title: "Staff admin", robots: { index: false } };
+
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  // Layouts are not a security boundary (they are skipped on client navigation and
+  // do not guard server actions), so every admin page and action calls requireStaff() too.
+  await requireStaff();
+
+  return (
+    <div className="min-h-dvh bg-mist lg:flex">
+      <AdminNav />
+      <main id="main" className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">
+        {children}
+      </main>
+    </div>
+  );
+}

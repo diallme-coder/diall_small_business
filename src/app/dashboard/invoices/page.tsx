@@ -1,0 +1,97 @@
+import Link from "next/link";
+import { PayButton } from "@/components/billing/PayButton";
+import { PaymentPendingRefresh } from "@/components/billing/PaymentPendingRefresh";
+import { StatusBadge } from "@/components/billing/StatusBadge";
+import { ButtonLink, Card, EmptyState, Notice, PageHeader } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { formatBusinessDate } from "@/lib/business-time";
+import { db } from "@/lib/db";
+import { formatCents } from "@/lib/money";
+
+export const dynamic = "force-dynamic";
+
+export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ paid?: string | string[] }> }) {
+  const user = await requireUser();
+  const { paid } = await searchParams;
+  const returnedSession = (Array.isArray(paid) ? paid[0] : paid) ?? null;
+
+  const invoices = await db.invoice.findMany({
+    where: { customerId: user.customerId, status: { in: ["OPEN", "PAID"] } },
+    include: { receipt: { select: { id: true, number: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  const open = invoices.filter((i) => i.status === "OPEN");
+  const settled = invoices.filter((i) => i.status === "PAID");
+
+  // Only trust the banner when the session belongs to one of this customer's invoices.
+  const returnedInvoice = returnedSession ? invoices.find((i) => i.stripeCheckoutSessionId === returnedSession) : undefined;
+  const awaitingWebhook = returnedInvoice?.status === "OPEN";
+
+  return (
+    <>
+      <PageHeader title="Invoices" description="Pay open invoices online and download your receipts." />
+
+      {returnedInvoice && (
+        <div className="mb-6">
+          <Notice tone="success">
+            {awaitingWebhook ? "Payment received - your receipt will appear shortly." : `Payment received. Your receipt for ${returnedInvoice.number} is below.`}
+          </Notice>
+          {awaitingWebhook && <PaymentPendingRefresh />}
+        </div>
+      )}
+
+      <section aria-labelledby="open-heading" className="mb-10">
+        <h2 id="open-heading" className="mb-3 text-xl font-semibold">Open invoices</h2>
+        {open.length === 0 ? (
+          <EmptyState title="Nothing to pay right now" />
+        ) : (
+          <ul className="space-y-3">
+            {open.map((invoice) => (
+              <li key={invoice.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-semibold">{invoice.number}</p>
+                    <p className="text-sm text-ink-muted">Issued {formatBusinessDate(invoice.createdAt)}</p>
+                    <Link href={`/dashboard/invoices/${invoice.id}`} className="text-sm text-navy underline">View details</Link>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <p className="text-lg font-bold tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</p>
+                    <PayButton invoiceId={invoice.id} />
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="paid-heading">
+        <h2 id="paid-heading" className="mb-3 text-xl font-semibold">Paid invoices</h2>
+        {settled.length === 0 ? (
+          <EmptyState title="No paid invoices yet" />
+        ) : (
+          <ul className="space-y-3">
+            {settled.map((invoice) => (
+              <li key={invoice.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-semibold">{invoice.number} <StatusBadge status={invoice.status} /></p>
+                    <p className="text-sm text-ink-muted">
+                      Paid {invoice.paidAt ? formatBusinessDate(invoice.paidAt) : ""} - {formatCents(invoice.totalCents, invoice.currency)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {invoice.receipt && (
+                      <ButtonLink href={`/api/receipts/${invoice.receipt.id}`} variant="secondary" size="sm" prefetch={false}>Download receipt (PDF)</ButtonLink>
+                    )}
+                    <ButtonLink href={`/dashboard/invoices/${invoice.id}`} variant="ghost" size="sm">View / print</ButtonLink>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,399 @@
+// Data model for Diall Tax & Ship Center.
+// Sensitive-data rule: never add columns for SSN, ITIN, bank account or card numbers.
+// Tax documents live in a private Cloudflare R2 bucket; this database stores only metadata.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── People ────────────────────────────────────────────────────────────────
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+// A login (Clerk). Linked to a Customer record by email on first sign-in.
+model User {
+  id         String    @id @default(cuid())
+  clerkId    String    @unique
+  email      String
+  role       Role      @default(CUSTOMER)
+  customerId String?   @unique
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  documentsUploaded Document[]          @relation("DocumentUploader")
+  documentLogs      DocumentAccessLog[]
+  invoicesCreated   Invoice[]           @relation("InvoiceCreator")
+  shipmentsCreated  Shipment[]          @relation("ShipmentCreator")
+
+  @@index([email])
+}
+
+// A client of the business — walk-in or online. Staff can add, edit and delete them.
+model Customer {
+  id                String    @id @default(cuid())
+  firstName         String    @db.VarChar(60)
+  lastName          String    @db.VarChar(60)
+  email             String?   @unique @db.VarChar(200)
+  phone             String?   @db.VarChar(30)
+  whatsapp          Boolean   @default(false)
+  addressLine       String?   @db.VarChar(200)
+  city              String?   @db.VarChar(80)
+  state             String?   @db.VarChar(2)
+  zip               String?   @db.VarChar(10)
+  preferredLanguage String    @default("English")
+  notes             String?   @db.VarChar(1000)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user         User?
+  appointments Appointment[]
+  documents    Document[]
+  taxReturns   TaxReturn[]
+  invoices     Invoice[]
+  receipts     Receipt[]
+  shipments    Shipment[]
+
+  @@index([lastName, firstName])
+  @@index([phone])
+}
+
+// ─── Appointments ──────────────────────────────────────────────────────────
+
+enum AppointmentService {
+  TAX_CONSULTATION
+  TAX_FILING
+  BUSINESS_TAX
+}
+
+// GUEST = booked on the website by someone not signed in. The email may belong to an
+// existing customer, so staff confirm the match; guest notes are never shown in that
+// customer's dashboard.
+enum AppointmentSource {
+  CUSTOMER
+  GUEST
+  STAFF
+}
+
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model Appointment {
+  id         String             @id @default(cuid())
+  customerId String
+  customer   Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service    AppointmentService
+  startsAt   DateTime
+  endsAt     DateTime
+  status     AppointmentStatus  @default(REQUESTED)
+  source     AppointmentSource  @default(CUSTOMER)
+  // Name and phone exactly as the guest typed them (the customer record is not changed).
+  contactName  String?          @db.VarChar(120)
+  contactPhone String?          @db.VarChar(30)
+  language   String             @default("English")
+  notes      String?            @db.VarChar(500)
+  staffNote  String?            @db.VarChar(1000)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([startsAt])
+  @@index([customerId, startsAt])
+}
+
+// ─── Tax documents and returns ─────────────────────────────────────────────
+
+enum DocumentCategory {
+  W2
+  FORM_1099
+  DRIVER_LICENSE
+  PASSPORT
+  TAX_DOCUMENT
+  BUSINESS_DOCUMENT
+}
+
+enum DocumentStatus {
+  PENDING_UPLOAD
+  RECEIVED
+  REVIEWED
+  REJECTED
+  DELETED
+}
+
+model Document {
+  id               String           @id @default(cuid())
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  uploadedByUserId String
+  uploadedBy       User             @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  category         DocumentCategory
+  taxYear          Int?
+  fileName         String           @db.VarChar(200)
+  contentType      String           @db.VarChar(40)
+  sizeBytes        Int
+  storageKey       String           @unique
+  status           DocumentStatus   @default(PENDING_UPLOAD)
+  reviewNote       String?          @db.VarChar(500)
+  uploadedAt       DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime         @default(now())
+
+  accessLogs DocumentAccessLog[]
+
+  @@index([customerId, createdAt])
+  @@index([status])
+}
+
+enum DocumentAction {
+  UPLOAD_URL_ISSUED
+  UPLOAD_CONFIRMED
+  DOWNLOAD_URL_ISSUED
+  STATUS_CHANGED
+  DELETED
+}
+
+// Audit trail for the written information security plan required of paid preparers
+// (FTC Safeguards Rule; IRS Publication 4557).
+model DocumentAccessLog {
+  id          String         @id @default(cuid())
+  documentId  String
+  document    Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  actorUserId String
+  actor       User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  action      DocumentAction
+  ip          String?        @db.VarChar(64)
+  createdAt   DateTime       @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+enum ReturnType {
+  INDIVIDUAL
+  BUSINESS
+  ITIN_W7
+}
+
+enum ReturnStatus {
+  DOCUMENTS_NEEDED
+  IN_PREPARATION
+  READY_FOR_REVIEW
+  FILED
+  ACCEPTED
+  REJECTED
+}
+
+model TaxReturn {
+  id         String       @id @default(cuid())
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  taxYear    Int
+  returnType ReturnType
+  status     ReturnStatus @default(DOCUMENTS_NEEDED)
+  filedAt    DateTime?
+  acceptedAt DateTime?
+  staffNote  String?      @db.VarChar(1000)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([customerId, taxYear, returnType])
+  @@index([status])
+}
+
+// ─── Shipping ──────────────────────────────────────────────────────────────
+
+enum Carrier {
+  FEDEX
+  UPS
+  USPS
+  DHL
+}
+
+enum ShipmentStatus {
+  CREATED
+  DROPPED_OFF
+  IN_TRANSIT
+  DELIVERED
+  EXCEPTION
+}
+
+model Shipment {
+  id               String         @id @default(cuid())
+  customerId       String?
+  customer         Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdById      String
+  createdBy        User           @relation("ShipmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  carrier          Carrier
+  serviceLevel     String         @db.VarChar(60)
+  trackingNumber   String?        @unique @db.VarChar(40)
+  recipientName    String         @db.VarChar(100)
+  destCity         String         @db.VarChar(80)
+  destRegion       String?        @db.VarChar(60)
+  destPostalCode   String?        @db.VarChar(20)
+  destCountry      String         @default("US") @db.VarChar(2)
+  weightLb         Decimal        @db.Decimal(8, 2)
+  feeCents         Int            @default(0)
+  status           ShipmentStatus @default(CREATED)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([customerId, createdAt])
+  @@index([createdAt])
+}
+
+enum QuoteStatus {
+  NEW
+  QUOTED
+  CLOSED
+}
+
+model QuoteRequest {
+  id             String      @id @default(cuid())
+  name           String      @db.VarChar(100)
+  email          String      @db.VarChar(200)
+  phone          String?     @db.VarChar(30)
+  fromZip        String      @db.VarChar(10)
+  destCountry    String      @db.VarChar(2)
+  destPostalCode String?     @db.VarChar(20)
+  weightLb       Decimal     @db.Decimal(8, 2)
+  lengthIn       Decimal     @db.Decimal(6, 1)
+  widthIn        Decimal     @db.Decimal(6, 1)
+  heightIn       Decimal     @db.Decimal(6, 1)
+  carrierPref    String      @default("Any") @db.VarChar(10)
+  estimateCents  Int?
+  status         QuoteStatus @default(NEW)
+  quotedCents    Int?
+  quotedCarrier  String?     @db.VarChar(10)
+  staffNote      String?     @db.VarChar(1000)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ─── Billing ───────────────────────────────────────────────────────────────
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum LineKind {
+  TAX_SERVICE
+  SHIPPING
+  NOTARY
+  PRINTING
+  OTHER
+}
+
+enum PaymentMethod {
+  STRIPE
+  CASH
+  CARD_IN_STORE
+}
+
+model Invoice {
+  id                      String         @id @default(cuid())
+  number                  String         @unique
+  customerId              String
+  customer                Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdById             String
+  createdBy               User           @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  currency                String         @default("usd")
+  totalCents              Int
+  status                  InvoiceStatus  @default(OPEN)
+  paymentMethod           PaymentMethod?
+  stripeCheckoutSessionId String?        @unique
+  stripePaymentIntentId   String?        @unique
+  paidAt                  DateTime?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  items   InvoiceItem[]
+  receipt Receipt?
+
+  @@index([customerId, createdAt])
+  @@index([status, paidAt])
+}
+
+model InvoiceItem {
+  id              String   @id @default(cuid())
+  invoiceId       String
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  kind            LineKind
+  description     String   @db.VarChar(200)
+  quantity        Int      @default(1)
+  unitAmountCents Int
+}
+
+model Receipt {
+  id            String        @id @default(cuid())
+  number        String        @unique
+  invoiceId     String        @unique
+  invoice       Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  customerId    String
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  amountCents   Int
+  currency      String        @default("usd")
+  paymentMethod PaymentMethod
+  cardSummary   String?       @db.VarChar(40)
+  issuedAt      DateTime      @default(now())
+
+  @@index([customerId, issuedAt])
+}
+
+// Stripe webhook idempotency: each event id is processed once.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
+
+// Monotonic counters for human-readable invoice and receipt numbers.
+model Counter {
+  name  String @id
+  value Int    @default(0)
+}
+
+// ─── Contact and marketing ─────────────────────────────────────────────────
+
+enum MessageStatus {
+  NEW
+  READ
+  ARCHIVED
+}
+
+model ContactMessage {
+  id        String        @id @default(cuid())
+  name      String        @db.VarChar(100)
+  email     String        @db.VarChar(200)
+  phone     String?       @db.VarChar(30)
+  topic     String        @db.VarChar(60)
+  language  String        @default("English")
+  message   String        @db.VarChar(2000)
+  status    MessageStatus @default(NEW)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique @db.VarChar(200)
+  consentAt      DateTime  @default(now())
+  unsubscribedAt DateTime?
+}

@@ -1,0 +1,290 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { AppointmentService, AppointmentStatus, Prisma, type AppointmentSource } from "@prisma/client";
+import { z } from "zod";
+import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
+import { findBookableSlot, openSlots, type Slot } from "@/lib/appointments";
+import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
+import { BUSINESS } from "@/lib/business";
+import { formatBusinessTime, isValidDateISO } from "@/lib/business-time";
+import { db } from "@/lib/db";
+import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
+import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
+import { recordHitAndCheckLimit } from "@/lib/rate-limit";
+import { email } from "@/lib/validation";
+
+const dateField = z.string().refine(isValidDateISO, "Choose a valid date.");
+const timeField = z.string().regex(/^\d{2}:\d{2}$/, "Choose a time.");
+const serviceField = z.nativeEnum(AppointmentService, { message: "Choose a service." });
+const languageField = z.enum(BUSINESS.languages, { message: "Choose a language." });
+const notesField = sensitiveSafeText(500).optional();
+
+const bookingSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3, "Enter your first and last name.")
+    .max(120)
+    .refine((v) => v.includes(" "), "Enter your first and last name."),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((v) => /^[\d\s()+.-]+$/.test(v) && v.replace(/\D/g, "").length >= 10, "Enter a phone number with area code."),
+  email,
+  service: serviceField,
+  date: dateField,
+  time: timeField,
+  language: languageField,
+  notes: notesField,
+});
+
+const staffBookingSchema = z.object({
+  customerId: z.string().min(1, "Choose a customer."),
+  service: serviceField,
+  date: dateField,
+  time: timeField,
+  language: languageField,
+  notes: notesField,
+});
+
+const staffUpdateSchema = z.object({
+  id: z.string().min(1),
+  status: z.nativeEnum(AppointmentStatus),
+  staffNote: z.string().trim().max(1000, "Notes can be up to 1000 characters.").optional(),
+});
+
+type BookingInput = z.infer<typeof bookingSchema>;
+
+export type BookingConfirmation = { service: AppointmentService; startsAtISO: string };
+export type SlotChoice = { time: string; label: string };
+
+function splitName(fullName: string): { firstName: string; lastName: string } {
+  const [firstName = "", ...rest] = fullName.split(/\s+/);
+  return { firstName: firstName.slice(0, 60), lastName: rest.join(" ").slice(0, 60) };
+}
+
+function toSlotChoice(slot: Slot): SlotChoice {
+  return { time: slot.time, label: formatBusinessTime(slot.startsAt) };
+}
+
+function revalidateAppointmentPages() {
+  revalidatePath("/dashboard/appointments");
+  revalidatePath("/admin/appointments");
+}
+
+async function countBookingsByStart(slots: Slot[]): Promise<Map<number, number>> {
+  if (slots.length === 0) return new Map();
+  const grouped = await db.appointment.groupBy({
+    by: ["startsAt"],
+    where: { startsAt: { in: slots.map((s) => s.startsAt) }, status: { not: "CANCELLED" } },
+    _count: { _all: true },
+  });
+  return new Map(grouped.map((g) => [g.startsAt.getTime(), g._count._all]));
+}
+
+export async function getAvailableSlots(dateISO: string): Promise<ActionResult<SlotChoice[]>> {
+  const parsed = dateField.safeParse(dateISO);
+  if (!parsed.success) return fail("Choose a valid date.");
+  if (await recordHitAndCheckLimit("appointment-slots", 60)) return fail(RATE_LIMIT_MESSAGE);
+
+  const now = new Date();
+  const candidates = openSlots(parsed.data, now, new Map());
+  const booked = await countBookingsByStart(candidates);
+  return ok(openSlots(parsed.data, now, booked).map(toSlotChoice));
+}
+
+type CreateOutcome = { kind: "created" } | { kind: "full" } | { kind: "duplicate" } | { kind: "busy" };
+
+const MAX_BOOKING_ATTEMPTS = 2;
+
+/**
+ * Creates the appointment only if the slot still has room. The count and the insert run in one
+ * SERIALIZABLE transaction so two simultaneous bookings cannot both take the last place.
+ * A serialization failure means another booking won the race; the transaction is tried once more.
+ * Guest bookings skip the duplicate check: its answer would reveal another customer's bookings.
+ */
+async function createWithinCapacity(data: Prisma.AppointmentUncheckedCreateInput): Promise<CreateOutcome> {
+  const startsAt = data.startsAt as Date;
+  const checkDuplicate = data.source !== "GUEST";
+  const attempt = () =>
+    db.$transaction(
+      async (tx): Promise<CreateOutcome> => {
+        const active = { startsAt, status: { not: "CANCELLED" as const } };
+        if ((await tx.appointment.count({ where: active })) >= BUSINESS.appointmentsPerSlot) return { kind: "full" };
+        if (checkDuplicate && (await tx.appointment.count({ where: { ...active, customerId: data.customerId } }))) {
+          return { kind: "duplicate" };
+        }
+        await tx.appointment.create({ data });
+        return { kind: "created" };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+
+  for (let tries = 1; ; tries++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (!isSerializationFailure(error)) throw error;
+      if (tries >= MAX_BOOKING_ATTEMPTS) return { kind: "busy" };
+    }
+  }
+}
+
+const OUTCOME_MESSAGES: Record<Exclude<CreateOutcome["kind"], "created">, string> = {
+  full: "That time was just taken. Please choose another time.",
+  duplicate: "There is already an appointment at that time for this customer.",
+  busy: "We could not save your appointment. Please try again or call us.",
+};
+
+async function findOrCreateCustomerByEmail(input: BookingInput) {
+  const existing = await db.customer.findUnique({ where: { email: input.email } });
+  if (existing) return existing;
+  try {
+    return await db.customer.create({
+      data: { ...splitName(input.name), email: input.email, phone: input.phone, preferredLanguage: input.language },
+    });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    return db.customer.findUnique({ where: { email: input.email } }); // created a moment ago by another request
+  }
+}
+
+type BookingOwner = {
+  customerId: string;
+  source: AppointmentSource;
+  contactName: string | null;
+  contactPhone: string | null;
+};
+
+/**
+ * Whose appointment this is. A signed-in visitor books for their own customer. Anyone else books as a
+ * guest: the customer with that email is found (never changed) or created, and the name and phone are
+ * kept on the appointment as typed. Null when no usable customer exists.
+ */
+async function resolveBookingCustomer(input: BookingInput): Promise<BookingOwner | null> {
+  const signedIn = await getCurrentUser();
+  if (signedIn?.customerId) {
+    const own = await db.customer.findUnique({ where: { id: signedIn.customerId } });
+    return own && !own.deletedAt ? { customerId: own.id, source: "CUSTOMER", contactName: null, contactPhone: null } : null;
+  }
+  const customer = await findOrCreateCustomerByEmail(input);
+  if (!customer || customer.deletedAt) return null;
+  return { customerId: customer.id, source: "GUEST", contactName: input.name, contactPhone: input.phone };
+}
+
+export async function bookAppointment(formData: FormData): Promise<ActionResult<BookingConfirmation>> {
+  const fields = Object.fromEntries(formData);
+  if (await recordHitAndCheckLimit("appointment-booking")) return fail(RATE_LIMIT_MESSAGE);
+
+  const parsed = bookingSchema.safeParse(fields);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const input = parsed.data;
+
+  const slot = findBookableSlot(input.date, input.time, new Date());
+  if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." });
+
+  const confirmation = ok({ service: input.service, startsAtISO: slot.startsAt.toISOString() }, "Appointment requested.");
+  if (isHoneypotFilled(fields)) return confirmation; // a bot sees the same success and nothing is saved
+
+  const owner = await resolveBookingCustomer(input);
+  if (!owner) return fail(OUTCOME_MESSAGES.busy);
+
+  const outcome = await createWithinCapacity({
+    ...owner,
+    service: input.service,
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    language: input.language,
+    notes: input.notes || null,
+  });
+  if (outcome.kind !== "created") return fail(OUTCOME_MESSAGES[outcome.kind], outcome.kind === "full" ? { time: OUTCOME_MESSAGES.full } : undefined);
+
+  revalidateAppointmentPages();
+  return confirmation;
+}
+
+const CANCELLABLE = ["REQUESTED", "CONFIRMED"] as const;
+
+export async function cancelOwnAppointment(appointmentId: string): Promise<ActionResult> {
+  const user = await requireUser();
+  const id = z.string().min(1).safeParse(appointmentId);
+  if (!id.success) return fail("Appointment not found.");
+
+  const cancelled = await db.appointment.updateMany({
+    where: { id: id.data, customerId: user.customerId, status: { in: [...CANCELLABLE] }, startsAt: { gt: new Date() } },
+    data: { status: "CANCELLED" },
+  });
+  if (cancelled.count === 0) return fail("This appointment can no longer be cancelled online. Please call us.");
+
+  revalidateAppointmentPages();
+  return ok(undefined, "Appointment cancelled.");
+}
+
+export async function updateAppointmentStatus(input: {
+  id: string;
+  status: string;
+  staffNote?: string;
+}): Promise<ActionResult> {
+  await requireStaff();
+  const parsed = staffUpdateSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+
+  const updated = await db.appointment.updateMany({
+    where: { id: parsed.data.id },
+    data: { status: parsed.data.status, staffNote: parsed.data.staffNote || null },
+  });
+  if (updated.count === 0) return fail("Appointment not found.");
+
+  revalidateAppointmentPages();
+  return ok(undefined, "Saved.");
+}
+
+/** Staff checked that a website guest is the customer on file; the appointment keeps its customer. */
+export async function confirmGuestMatch(appointmentId: string): Promise<ActionResult> {
+  await requireStaff();
+  const id = z.string().min(1).safeParse(appointmentId);
+  if (!id.success) return fail("Appointment not found.");
+
+  const updated = await db.appointment.updateMany({ where: { id: id.data, source: "GUEST" }, data: { source: "CUSTOMER" } });
+  if (updated.count === 0) return fail("This appointment is not an unconfirmed website booking.");
+
+  revalidateAppointmentPages();
+  return ok(undefined, "Match confirmed.");
+}
+
+export async function createAppointmentForCustomer(input: {
+  customerId: string;
+  service: string;
+  date: string;
+  time: string;
+  language: string;
+  notes?: string;
+}): Promise<ActionResult> {
+  await requireStaff();
+  const parsed = staffBookingSchema.safeParse(input);
+  if (!parsed.success) return fromZodError(parsed.error);
+  const data = parsed.data;
+
+  const slot = findBookableSlot(data.date, data.time, new Date());
+  if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available." });
+
+  const customer = await db.customer.findFirst({ where: { id: data.customerId, deletedAt: null }, select: { id: true } });
+  if (!customer) return fail("Please check the highlighted fields.", { customerId: "Customer not found." });
+
+  const outcome = await createWithinCapacity({
+    customerId: customer.id,
+    source: "STAFF",
+    service: data.service,
+    startsAt: slot.startsAt,
+    endsAt: slot.endsAt,
+    status: "CONFIRMED",
+    language: data.language,
+    notes: data.notes || null,
+  });
+  if (outcome.kind !== "created") return fail(OUTCOME_MESSAGES[outcome.kind]);
+
+  revalidateAppointmentPages();
+  return ok(undefined, "Appointment created.");
+}

@@ -1,0 +1,103 @@
+import Link from "next/link";
+import { BUSINESS, fullAddress } from "@/lib/business";
+import { DISCLAIMERS } from "@/lib/disclaimers";
+import { BrandMark } from "./BrandMark";
+import { BusinessHours } from "./BusinessHours";
+import { Container } from "./Container";
+import { emailHref, phoneHref, whatsappHref } from "./contact-links";
+import { FOOTER_LINKS } from "./nav-items";
+
+const linkClass = "inline-flex min-h-11 items-center text-on-navy underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal-light";
+
+function LinkColumn({ title, links }: { title: string; links: ReadonlyArray<{ href: string; label: string }> }) {
+  return (
+    <nav aria-label={title}>
+      <h2 className="text-sm font-bold uppercase tracking-[0.14em] text-signal-light">{title}</h2>
+      <ul className="mt-3">
+        {links.map((link) => (
+          <li key={link.href + link.label}>
+            <Link href={link.href} className={linkClass}>
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function Disclaimers() {
+  const notices: ReadonlyArray<{ id: string; text: string; lang?: "es" }> = [
+    ...(BUSINESS.isSample ? [{ id: "sample", text: DISCLAIMERS.sample }] : []),
+    { id: "tax", text: DISCLAIMERS.tax },
+    { id: "itin", text: DISCLAIMERS.itin },
+    { id: "immigration", text: DISCLAIMERS.immigration },
+    { id: "notaryEn", text: DISCLAIMERS.notaryEn },
+    { id: "notaryEs", text: DISCLAIMERS.notaryEs, lang: "es" },
+    { id: "money", text: DISCLAIMERS.money },
+    { id: "carrier", text: DISCLAIMERS.carrier },
+    { id: "pricing", text: DISCLAIMERS.pricing },
+  ];
+  return (
+    <div className="space-y-2 text-xs leading-relaxed text-on-navy">
+      {notices.map((notice) => (
+        <p key={notice.id} lang={notice.lang}>
+          {notice.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="bg-navy-dark text-white">
+      <div className="airmail-edge" aria-hidden="true" />
+      <Container className="grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
+        <div>
+          <div className="flex items-center gap-3">
+            <BrandMark className="size-10 flex-none" />
+            <p className="font-display text-xl font-extrabold leading-tight">{BUSINESS.name}</p>
+          </div>
+          <address className="mt-5 space-y-1 not-italic text-on-navy">
+            <p>{fullAddress()}</p>
+            <p>
+              <a href={phoneHref} className={linkClass}>
+                {BUSINESS.phoneDisplay}
+              </a>
+            </p>
+            <p>
+              <a href={whatsappHref} className={linkClass}>
+                WhatsApp us
+              </a>
+            </p>
+            <p>
+              <a href={emailHref} className={linkClass}>
+                {BUSINESS.email}
+              </a>
+            </p>
+          </address>
+          <p className="mt-3 text-sm text-on-navy">Languages: {BUSINESS.languages.join(" · ")}</p>
+        </div>
+        <LinkColumn title="Services" links={FOOTER_LINKS.services} />
+        <LinkColumn title="Company" links={FOOTER_LINKS.company} />
+        <section aria-labelledby="footer-hours">
+          <h2 id="footer-hours" className="text-sm font-bold uppercase tracking-[0.14em] text-signal-light">
+            Hours
+          </h2>
+          <div className="mt-3">
+            <BusinessHours tone="dark" />
+          </div>
+        </section>
+      </Container>
+      <div className="border-t border-white/15">
+        <Container className="space-y-5 py-8">
+          <Disclaimers />
+          <p className="text-sm text-on-navy">
+            &copy; {new Date().getFullYear()} {BUSINESS.legalName}. All rights reserved.
+          </p>
+        </Container>
+      </div>
+    </footer>
+  );
+}

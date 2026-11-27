@@ -1,0 +1,125 @@
+import "server-only";
+import { cache } from "react";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
+import type { Role, User } from "@prisma/client";
+import { db } from "./db";
+import { adminEmails } from "./env";
+import { isUniqueViolation } from "./prisma-errors";
+
+export type AppUser = User;
+
+type ClerkIdentity = { clerkId: string; email: string; firstName: string; lastName: string };
+
+function isAdminEmail(email: string): boolean {
+  return adminEmails().includes(email.toLowerCase());
+}
+
+/** The signed-in Clerk user, if their primary email is verified (an unverified address could belong to someone else). */
+async function verifiedClerkIdentity(clerkId: string): Promise<ClerkIdentity | null> {
+  const clerkUser = await currentUser();
+  const primary = clerkUser?.primaryEmailAddress;
+  if (!clerkUser || !primary || primary.verification?.status !== "verified") return null;
+  return {
+    clerkId,
+    email: primary.emailAddress.toLowerCase(),
+    firstName: clerkUser.firstName ?? "",
+    lastName: clerkUser.lastName ?? "",
+  };
+}
+
+/** Links the new login to the customer with the same email, or creates the customer. */
+function createUserWithCustomer(identity: ClerkIdentity, role: Role): Promise<AppUser> {
+  return db.$transaction(async (tx) => {
+    const match = await tx.customer.findUnique({ where: { email: identity.email } });
+    // A soft-deleted customer keeps its row for records; a new sign-in gets a fresh customer.
+    if (match?.deletedAt) {
+      await tx.customer.update({ where: { id: match.id }, data: { email: `deleted+${match.id}@invalid.local` } });
+    }
+    const customer =
+      (match && !match.deletedAt ? match : null) ??
+      (await tx.customer.create({
+        data: { email: identity.email, firstName: identity.firstName, lastName: identity.lastName },
+      }));
+    const linkedElsewhere = await tx.user.findUnique({ where: { customerId: customer.id } });
+    return tx.user.create({
+      data: {
+        clerkId: identity.clerkId,
+        email: identity.email,
+        role,
+        customerId: linkedElsewhere ? null : customer.id,
+      },
+    });
+  });
+}
+
+/** Two first requests of one new sign-in can race; the loser finds the winner's row. */
+async function createUserOrFindWinner(identity: ClerkIdentity, role: Role): Promise<AppUser> {
+  try {
+    return await createUserWithCustomer(identity, role);
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    const winner = await db.user.findUnique({ where: { clerkId: identity.clerkId } });
+    if (!winner) throw error;
+    return winner;
+  }
+}
+
+/**
+ * Promotes, never demotes: removing an email from ADMIN_EMAILS leaves existing admins in place.
+ * To demote someone, change their role in the database.
+ */
+async function promoteIfListedAdmin(user: AppUser): Promise<AppUser> {
+  if (user.role === "ADMIN" || !isAdminEmail(user.email)) return user;
+  return db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+}
+
+/**
+ * Returns the signed-in user's database record, creating it on first sign-in (only for a verified
+ * primary email). On creation the login is linked to an existing Customer with the same email,
+ * or a new Customer is created. Emails listed in ADMIN_EMAILS become ADMIN on any call.
+ * Memoized per request, so a layout and its page share one lookup.
+ * Returns null when nobody is signed in.
+ */
+export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
+  const { userId: clerkId } = await auth();
+  if (!clerkId) return null;
+
+  const existing = await db.user.findUnique({ where: { clerkId } });
+  if (existing) return promoteIfListedAdmin(existing);
+
+  const identity = await verifiedClerkIdentity(clerkId);
+  if (!identity) return null;
+  return createUserOrFindWinner(identity, isAdminEmail(identity.email) ? "ADMIN" : "CUSTOMER");
+});
+
+/** For pages and server actions that require a signed-in customer with an active customer record. */
+export async function requireUser(): Promise<AppUser & { customerId: string }> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  const customer = user.customerId
+    ? await db.customer.findUnique({ where: { id: user.customerId }, select: { deletedAt: true } })
+    : null;
+  if (!customer || customer.deletedAt) {
+    throw new Error("This login is not linked to an active customer record. Please contact the office.");
+  }
+  return user as AppUser & { customerId: string };
+}
+
+export function isStaff(user: Pick<User, "role"> | null): boolean {
+  return user?.role === "STAFF" || user?.role === "ADMIN";
+}
+
+/** For admin pages and server actions. Non-staff are sent home; never trust the client. */
+export async function requireStaff(): Promise<AppUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!isStaff(user)) redirect("/dashboard");
+  return user;
+}
+
+export async function requireAdmin(): Promise<AppUser> {
+  const user = await requireStaff();
+  if (user.role !== "ADMIN") redirect("/admin");
+  return user;
+}
