@@ -16,7 +16,7 @@ async function cardSummaryFor(paymentIntentId: string | null): Promise<string | 
     const intent = await stripe().paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] });
     const charge = intent.latest_charge;
     const card = typeof charge === "object" && charge ? charge.payment_method_details?.card : null;
-    return card ? formatCardSummary(card.brand, card.last4 ?? "") : null;
+    return card ? formatCardSummary(card.brand ?? "card", card.last4 ?? "") : null;
   } catch (error) {
     console.error(`Stripe webhook: could not read card details for ${paymentIntentId}:`, error);
     return null;

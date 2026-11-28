@@ -17,7 +17,7 @@ const SORTED_COUNTRIES = [...COUNTRIES.slice(0, 1), ...COUNTRIES.slice(1).sort((
 
 export function QuoteCalculator() {
   const id = useId();
-  const [fromZip, setFromZip] = useState(BUSINESS.address.zip);
+  const [fromZip, setFromZip] = useState<string>(BUSINESS.address.zip);
   const [destCountry, setDestCountry] = useState("US");
   const [destPostalCode, setDestPostalCode] = useState("");
   const [weightLb, setWeightLb] = useState("");
