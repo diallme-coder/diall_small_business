@@ -13,6 +13,16 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci" --health-interval 5s --health-timeout 5s --health-retries 10
     # Placeholder values so the build can run without real accounts. They are not secrets:
     # the Clerk key below only encodes the public example domain "example.clerk.accounts.dev".
     env:
@@ -40,6 +50,20 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+        env:
+          TZ: UTC
+
+      - name: Create tables in a real PostgreSQL database
+        run: npx prisma db push --skip-generate
+
+      - name: Load sample data (seed script)
+        run: npm run db:seed
+
+      - name: Print initial migration SQL
+        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script
 
       - name: Build
         run: npx next build
