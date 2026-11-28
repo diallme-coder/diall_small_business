@@ -30,7 +30,7 @@ const customerFields = {
     z.string().regex(/^[A-Za-z]{2}$/, "Use the 2-letter state code.").transform((v) => v.toUpperCase()).nullable(),
   ),
   zip: nullableText(10).pipe(z.string().regex(/^\d{5}(-\d{4})?$/, "Enter a 5-digit ZIP code.").nullable()),
-  preferredLanguage: z.enum(BUSINESS.languages, { errorMap: () => ({ message: "Choose a language." }) }),
+  preferredLanguage: z.enum(BUSINESS.languages, { error: "Choose a language." }),
   notes: nullableText(1000).pipe(
     z.string().refine((v) => !containsSsnLike(v), "Remove anything that looks like a Social Security number.").nullable(),
   ),

@@ -29,7 +29,7 @@ const createShipmentSchema = z.object({
   destRegion: optionalText(60),
   destPostalCode: optionalText(20),
   destCountry: z.string().refine((v) => COUNTRIES.some((c) => c.code === v), "Choose a country."),
-  weightLb: z.coerce.number({ invalid_type_error: "Enter the weight." }).positive("Enter the weight.").max(LIMITS.maxWeightLb),
+  weightLb: z.coerce.number({ error: "Enter the weight." }).positive("Enter the weight.").max(LIMITS.maxWeightLb),
   // A blank fee means no charge.
   feeDollars: z
     .string()

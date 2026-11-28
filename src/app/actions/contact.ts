@@ -16,8 +16,8 @@ const contactSchema = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(100),
   email,
   phone: optionalText(30).refine((v) => v === undefined || /^[0-9+()\-.\s]{7,30}$/.test(v), "Enter a valid phone number."),
-  topic: z.enum(CONTACT_TOPICS, { errorMap: () => ({ message: "Choose a topic." }) }),
-  language: z.enum(BUSINESS.languages, { errorMap: () => ({ message: "Choose a language." }) }),
+  topic: z.enum(CONTACT_TOPICS, { error: "Choose a topic." }),
+  language: z.enum(BUSINESS.languages, { error: "Choose a language." }),
   message: z
     .string()
     .trim()

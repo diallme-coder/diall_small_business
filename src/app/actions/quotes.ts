@@ -14,7 +14,7 @@ import { dollarsToCents, email, nullableText, optionalText } from "@/lib/validat
 const COUNTRY_CODES = COUNTRIES.map((c) => c.code);
 
 const positive = (max: number, label: string) =>
-  z.coerce.number({ invalid_type_error: `Enter the ${label}.` }).positive(`Enter the ${label}.`).max(max, `The ${label} is too large for an online quote.`);
+  z.coerce.number({ error: `Enter the ${label}.` }).positive(`Enter the ${label}.`).max(max, `The ${label} is too large for an online quote.`);
 
 const quoteRequestSchema = z
   .object({

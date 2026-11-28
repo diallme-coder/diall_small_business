@@ -9,7 +9,7 @@ import { email } from "@/lib/validation";
 
 const newsletterSchema = z.object({
   email,
-  consent: z.literal(true, { errorMap: () => ({ message: "Please tick the box to agree to receive emails." }) }),
+  consent: z.literal(true, { error: "Please tick the box to agree to receive emails." }),
 });
 
 export async function subscribeToNewsletter(input: unknown): Promise<ActionResult> {
