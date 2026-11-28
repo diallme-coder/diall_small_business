@@ -32,7 +32,7 @@ Staff get an admin area for:
 ```bash
 npm install
 cp .env.example .env.local   # fill in every value (see comments in the file)
-npx prisma migrate dev --name init
+npx prisma migrate dev           # applies prisma/migrations to your database
 npm run db:seed              # optional sample data for local development only
 npm run dev                  # http://localhost:3000
 ```
@@ -90,12 +90,16 @@ Set `DATABASE_URL`. In production, run `npm run db:deploy` (`prisma migrate depl
 ## Continuous integration
 Every push to `main` or `nextjs-app` runs `.github/workflows/ci.yml` on GitHub Actions. The workflow runs:
 - `npm install`
+- `npm test` (unit tests)
+- `prisma migrate deploy` on a throwaway PostgreSQL database, then the seed script
 - `prisma generate` and `prisma validate`
 - `tsc --noEmit`
 - a full `next build` (with placeholder keys)
 - `npm audit`, as a report only
 
-**Status (2026-11-28):** typecheck and build pass for all routes.
+**Status (2026-11-28):** typecheck, 30 unit tests, migrations on a real PostgreSQL 16 database (with a schema-drift check), the seed script and the production build all pass.
+
+Run the tests locally with `npm test`. After changing `prisma/schema.prisma`, create a migration with `npx prisma migrate dev --name <change>`. CI fails if you forget.
 
 **Remaining audit findings (4 high):** they are in Prisma's command-line config loader (`deepmerge-ts`, `effect` via `@prisma/config`). That code runs only when you run Prisma commands, never in the live site. The fix requires Prisma 7, a breaking upgrade. Plan it as a separate task.
 
