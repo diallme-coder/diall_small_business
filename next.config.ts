@@ -19,15 +19,16 @@ const clerkFrontendApi =
 
 const clerk = ["https://*.clerk.accounts.dev", clerkFrontendApi];
 const turnstile = "https://challenges.cloudflare.com";
-// Clerk Protect (sign-up bot protection) loads its scripts from here.
+// Clerk Protect (sign-up bot protection) loads its scripts from here and probes on several ports.
 const clerkProtect = "https://*.protect.clerk.com";
+const clerkProtectProbes = "https://*.protect.clerk.com:*";
 
 function buildContentSecurityPolicy(): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // Next.js inlines bootstrap scripts; 'unsafe-eval' is only needed by the dev server.
     "script-src": ["'self'", "'unsafe-inline'", ...(isProduction ? [] : ["'unsafe-eval'"]), ...clerk, turnstile, clerkProtect],
-    "connect-src": ["'self'", ...clerk, clerkProtect, "https://*.r2.cloudflarestorage.com", "https://clerk-telemetry.com"],
+    "connect-src": ["'self'", ...clerk, clerkProtect, clerkProtectProbes, "https://*.r2.cloudflarestorage.com", "https://clerk-telemetry.com"],
     "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "font-src": ["'self'", "data:"],
