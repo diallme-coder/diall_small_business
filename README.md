@@ -87,6 +87,22 @@ Set `DATABASE_URL`. In production, run `npm run db:deploy` (`prisma migrate depl
 - **Privacy and terms pages:** these are drafts and need a lawyer's review.
 - **Data security:** keep a written information security plan, as paid preparers must under the FTC Safeguards Rule and IRS Publication 4557. The document audit log (`DocumentAccessLog`) supports it.
 
+## Continuous integration
+Every push to `main` or `nextjs-app` runs `.github/workflows/ci.yml` on GitHub Actions. The workflow runs:
+- `npm install`
+- `prisma generate` and `prisma validate`
+- `tsc --noEmit`
+- a full `next build` (with placeholder keys)
+- `npm audit`, as a report only
+
+**Status (2026-11-28):** typecheck and build pass for all routes.
+
+**Remaining audit findings (4 high):** they are in Prisma's command-line config loader (`deepmerge-ts`, `effect` via `@prisma/config`). That code runs only when you run Prisma commands, never in the live site. The fix requires Prisma 7, a breaking upgrade. Plan it as a separate task.
+
+**Commit a lockfile:** after your first local `npm install`, commit `package-lock.json` so every install uses the same audited versions.
+
+**Clerk:** `@clerk/nextjs` v6 still works, but pulls in packages Clerk has deprecated (`@clerk/types`, `@clerk/clerk-react`). Upgrading to Clerk Core 3 is a separate migration.
+
 ## 6. Notes on scope
 - **Package tracking:** links to each carrier's own tracking page. No carrier API key is needed.
 - **Shipping quotes:** an instant estimate, plus a request form that staff answer in Admin → Inbox.
