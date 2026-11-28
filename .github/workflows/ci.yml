@@ -56,14 +56,14 @@ jobs:
         env:
           TZ: UTC
 
-      - name: Create tables in a real PostgreSQL database
-        run: npx prisma db push --skip-generate
+      - name: Apply migrations to a real PostgreSQL database
+        run: npx prisma migrate deploy
+
+      - name: Fail if the schema has changes without a migration
+        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
 
       - name: Load sample data (seed script)
         run: npm run db:seed
-
-      - name: Print initial migration SQL
-        run: npx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script
 
       - name: Build
         run: npx next build
