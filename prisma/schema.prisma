@@ -6,12 +6,13 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// DATABASE_URL: pooled connection the app uses at runtime (Supabase: transaction pooler, port 6543,
-// with ?pgbouncer=true&connection_limit=1). DIRECT_URL: direct/session connection used by migrations.
+// Connection strings use the names the Supabase–Vercel integration syncs automatically:
+// POSTGRES_PRISMA_URL = pooled (transaction mode) for the app; POSTGRES_URL_NON_POOLING = direct/session
+// for migrations. src/lib/db.ts adds pgbouncer=true when the pooled URL lacks it.
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
 }
 
 // ─── People ────────────────────────────────────────────────────────────────

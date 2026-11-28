@@ -2,7 +2,20 @@ import type { NextConfig } from "next";
 
 const isProduction = process.env.NODE_ENV === "production";
 // The Clerk Frontend API host (custom domain in production), e.g. https://clerk.yourdomain.com.
-const clerkFrontendApi = process.env.NEXT_PUBLIC_CLERK_FAPI_URL ?? "";
+// The Clerk publishable key is pk_test_/pk_live_ + base64("<frontend-api-host>$"), so the CSP can
+// allow the right host without another variable. NEXT_PUBLIC_CLERK_FAPI_URL still overrides it.
+function clerkFrontendApiFromKey(key: string | undefined): string {
+  const encoded = key?.replace(/^pk_(test|live)_/, "");
+  if (!encoded) return "";
+  try {
+    const host = Buffer.from(encoded, "base64").toString("utf8").replace(/\$$/, "");
+    return /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : "";
+  } catch {
+    return "";
+  }
+}
+const clerkFrontendApi =
+  process.env.NEXT_PUBLIC_CLERK_FAPI_URL ?? clerkFrontendApiFromKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 const clerk = ["https://*.clerk.accounts.dev", clerkFrontendApi];
 const turnstile = "https://challenges.cloudflare.com";

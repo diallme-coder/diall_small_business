@@ -66,7 +66,7 @@ Before deploying, run `npm run typecheck` and `npm run build`.
 4. Add a lifecycle rule that deletes abandoned uploads. Unconfirmed uploads are never cleaned up by the app.
 
 ### PostgreSQL
-Set `DATABASE_URL`. In production, run `npm run db:deploy` (`prisma migrate deploy`) on each release.
+Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migrate deploy`) on each release.
 
 ## 4. Deploy (Vercel recommended)
 1. Import the GitHub repository.

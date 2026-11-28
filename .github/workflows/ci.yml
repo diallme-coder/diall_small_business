@@ -27,8 +27,8 @@ jobs:
     # the Clerk key below only encodes the public example domain "example.clerk.accounts.dev".
     env:
       NEXT_TELEMETRY_DISABLED: "1"
-      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      POSTGRES_PRISMA_URL: postgresql://ci:ci@localhost:5432/ci
+      POSTGRES_URL_NON_POOLING: postgresql://ci:ci@localhost:5432/ci
       NEXT_PUBLIC_SITE_URL: http://localhost:3000
       NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
       CLERK_SECRET_KEY: sk_test_ci_placeholder
@@ -61,7 +61,7 @@ jobs:
         run: npx prisma migrate deploy
 
       - name: Fail if the schema has changes without a migration
-        run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+        run: npx prisma migrate diff --from-url "$POSTGRES_URL_NON_POOLING" --to-schema-datamodel prisma/schema.prisma --exit-code
 
       - name: Load sample data (seed script)
         run: npm run db:seed
