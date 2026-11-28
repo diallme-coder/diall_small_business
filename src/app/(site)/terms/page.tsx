@@ -1,64 +1,96 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/site/LegalPage";
-import { BUSINESS } from "@/lib/business";
+import { BUSINESS, NYC_TAX_BILL_OF_RIGHTS_URL, fullAddress } from "@/lib/business";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
+// Consumer-facing terms for a New York City storefront. No arbitration clause or liability
+// waiver beyond what New York law allows — see docs/legal-review.md for the attorney checklist.
+
+const mail = <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>;
+const phone = <a href={`tel:${BUSINESS.phoneE164}`}>{BUSINESS.phoneDisplay}</a>;
+
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of service">
-      <LegalSection title="Using this site">
+      <LegalSection title="About these terms">
         <p>
-          These terms cover your use of this website, run by {BUSINESS.legalName}. By using it you agree to them. Please read our <Link href="/privacy">privacy policy</Link> too.
+          These terms apply when you use this website or our online account. They are an agreement between you and {BUSINESS.legalName}, {fullAddress()}. Our <Link href="/privacy">privacy policy</Link> explains how we handle your information. You must be 18 or older to create an account.
         </p>
+        <p>Services you buy in our office may also come with a written engagement letter or fee estimate. If that document conflicts with these terms, the signed document controls.</p>
       </LegalSection>
 
-      <LegalSection title="Estimates are not quotes">
-        <p>{DISCLAIMERS.refundEstimate}</p>
-        <p>{DISCLAIMERS.shippingEstimate}</p>
-        <p>{DISCLAIMERS.pricing}</p>
+      <LegalSection title="Tax preparation">
+        <ul>
+          <li>{DISCLAIMERS.billOfRights} <a href={NYC_TAX_BILL_OF_RIGHTS_URL} target="_blank" rel="noopener noreferrer">Read the Consumer Bill of Rights<span className="sr-only"> (opens in a new tab)</span></a>.</li>
+          <li>You are responsible for giving us complete and accurate information and documents, and for reviewing your return before you sign it. You are legally responsible for what your return says.</li>
+          <li>We sign every return we prepare as your paid preparer and give you a complete copy.</li>
+          <li>{DISCLAIMERS.audit}</li>
+          <li>{DISCLAIMERS.tax}</li>
+        </ul>
       </LegalSection>
 
-      <LegalSection title="Tax services">
-        <p>{DISCLAIMERS.tax}</p>
-        <p>You are responsible for the accuracy and completeness of the information and documents you give us, and for reviewing your return before it is filed.</p>
-      </LegalSection>
-
-      <LegalSection title="ITIN, notary, money transfer and immigration">
+      <LegalSection title="ITIN applications">
         <p>{DISCLAIMERS.itin}</p>
-        <p>{DISCLAIMERS.immigration}</p>
+        <p>The IRS decides whether to issue an ITIN and how long it takes. We cannot guarantee approval or timing.</p>
+      </LegalSection>
+
+      <LegalSection title="Notary, money transfer and immigration">
         <p>{DISCLAIMERS.notaryEn}</p>
         <p lang="es">{DISCLAIMERS.notaryEs}</p>
         <p>{DISCLAIMERS.money}</p>
+        <p>{DISCLAIMERS.immigration}</p>
       </LegalSection>
 
       <LegalSection title="Shipping">
         <p>{DISCLAIMERS.carrier}</p>
-        <p>Each carrier&rsquo;s own terms apply to its delivery service, including delivery times, insurance and claims. Tracking pages are run by the carriers, not by us.</p>
+        <p>
+          Each carrier&rsquo;s own terms of service apply to its delivery, including delivery times, size and weight limits, prohibited items, insurance and claims. You must tell us what is in your package and must not ship anything the carrier or the law prohibits. Tracking pages belong to the carriers.
+        </p>
       </LegalSection>
 
-      <LegalSection title="Accounts and documents">
-        <ul>
-          <li>Keep your sign-in details private and tell us if you think someone else has used your account.</li>
-          <li>Upload only documents that belong to you or that you are allowed to share.</li>
-          <li>Never type Social Security, ITIN, bank or card numbers into a form on this site.</li>
-        </ul>
-      </LegalSection>
-
-      <LegalSection title="Payments and receipts">
-        <p>You can pay invoices online from your dashboard, and download a PDF receipt for each payment. If you think you were charged incorrectly, contact us and we will review it.</p>
+      <LegalSection title="Prices, estimates and payment">
+        <p>{DISCLAIMERS.pricing}</p>
+        <p>{DISCLAIMERS.shippingEstimate}</p>
+        <p>{DISCLAIMERS.refundEstimate}</p>
+        <p>
+          You can pay invoices online by card through Stripe or in person. We give you a receipt for every payment, listing each service and form separately. If you think a charge is wrong, contact us within 60 days and we will review it.
+        </p>
       </LegalSection>
 
       <LegalSection title="Appointments">
-        <p>Please tell us as early as you can if you need to change or cancel an appointment so we can offer the time to someone else.</p>
+        <p>Online bookings are requests until we confirm them. Please tell us as early as you can if you need to change or cancel.</p>
+      </LegalSection>
+
+      <LegalSection title="Your account and uploads">
+        <ul>
+          <li>Keep your sign-in private. Tell us right away if you think someone else used your account.</li>
+          <li>Upload only documents that belong to you or that you have the right to share, and only PDF, JPG or PNG files.</li>
+          <li>Don&rsquo;t upload anything illegal or harmful, try to access other people&rsquo;s information, or interfere with the site.</li>
+          <li>We may suspend an account that is misused.</li>
+        </ul>
+      </LegalSection>
+
+      <LegalSection title="Website information">
+        <p>
+          Information on this website, including the refund estimator and shipping estimates, is general information. It is not tax, legal or financial advice for your situation. We work to keep the site accurate and available but cannot promise it will always be error-free or online.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Responsibility">
+        <p>
+          Nothing in these terms limits any right you have under New York or federal consumer protection law, or our responsibility for our own negligence or misconduct in preparing your return. We are not responsible for delays or losses caused by carriers, payment processors, government agencies, or events outside our reasonable control.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Law that applies">
+        <p>These terms are governed by the laws of the State of New York. You may bring a claim in a court in New York, including small claims court.</p>
       </LegalSection>
 
       <LegalSection title="Changes and contact">
-        <p>
-          We may update these terms and will change the date at the top of the page when we do. Questions? Email <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a> or call <a href={`tel:${BUSINESS.phoneE164}`}>{BUSINESS.phoneDisplay}</a>.
-        </p>
+        <p>We may update these terms and will change the date at the top when we do. Questions or complaints: {mail} or {phone}, or visit us at {fullAddress()}.</p>
       </LegalSection>
     </LegalPage>
   );

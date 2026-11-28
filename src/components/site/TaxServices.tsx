@@ -1,5 +1,6 @@
 import { ButtonLink, Card } from "@/components/ui";
 import { DISCLAIMERS } from "@/lib/disclaimers";
+import { TaxRightsNotice } from "./TaxRightsNotice";
 import { Icon } from "./Icon";
 import { PriceTag } from "./PriceTag";
 import { Section } from "./Section";
@@ -44,6 +45,9 @@ export function TaxServices() {
         ))}
       </div>
       <p className="mt-6 max-w-3xl text-sm text-ink-muted">{DISCLAIMERS.pricing}</p>
+      <div className="mt-4 max-w-3xl">
+        <TaxRightsNotice />
+      </div>
     </Section>
   );
 }

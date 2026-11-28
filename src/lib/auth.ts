@@ -115,8 +115,25 @@ export async function requireStaff(): Promise<AppUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/sign-in");
   if (!isStaff(user)) redirect("/dashboard");
+  if (staffMfaRequired() && !(await hasTwoFactor())) redirect("/staff-mfa");
   return user;
 }
+
+/**
+ * The FTC Safeguards Rule (16 CFR 314.4(c)(5)) requires multi-factor authentication for anyone
+ * who accesses customer information. Enforced in production; set REQUIRE_STAFF_MFA=false only
+ * for local testing.
+ */
+function staffMfaRequired(): boolean {
+  const setting = process.env.REQUIRE_STAFF_MFA;
+  if (setting === "false") return false;
+  return setting === "true" || process.env.NODE_ENV === "production";
+}
+
+const hasTwoFactor = cache(async (): Promise<boolean> => {
+  const clerkUser = await currentUser();
+  return clerkUser?.twoFactorEnabled === true;
+});
 
 export async function requireAdmin(): Promise<AppUser> {
   const user = await requireStaff();

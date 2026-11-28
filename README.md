@@ -80,7 +80,7 @@ Set `DATABASE_URL`. In production, run `npm run db:deploy` (`prisma migrate depl
   - `googleReviewsUrl`
   - set `isSample: false`
 - `src/lib/disclaimers.ts` and `docs/compliance-notes.md`: have counsel review the wording.
-- Confirm that SikaCash is licensed by the NY Department of Financial Services before you advertise money transfers.
+- Money transfer: no provider is named on the site. Confirm your money-transfer partner holds a NY DFS license, and have counsel approve the wording, before you advertise it.
 - Testimonials: add only real ones, with the client's written permission, to `TESTIMONIALS`.
 - **Shipping estimates:** the rates in `src/lib/shipping-estimate.ts` are samples. Calibrate them to your real carrier prices.
 - **Refund estimator:** it uses tax-year 2026 figures from `src/lib/refund-estimator.ts`. Re-check them against IRS Rev. Proc. 2025-32 each season.

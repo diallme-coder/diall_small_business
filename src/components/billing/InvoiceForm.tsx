@@ -98,7 +98,9 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
                 {LINE_KINDS.map((kind) => <option key={kind} value={kind}>{LINE_KIND[kind].label}</option>)}
               </Select>
             </Field>
-            <Field id={`description-${draft.key}`} label="Description">
+            <Field id={`description-${draft.key}`} label="Description" hint="NYC law: list each tax form and each service on its own line (e.g. Form 1040, Schedule C, E-file).">
+
+
               <Input id={`description-${draft.key}`} value={draft.description} maxLength={200} onChange={(e) => updateDraft(draft.key, { description: e.target.value })} />
             </Field>
             <Field id={`quantity-${draft.key}`} label="Qty">

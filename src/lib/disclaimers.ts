@@ -2,7 +2,7 @@
 // Not legal advice — confirm with counsel before changing.
 import { BUSINESS } from "./business";
 
-const mt = BUSINESS.moneyTransfer;
+const moneyProvider = BUSINESS.moneyTransfer.provider;
 
 export const DISCLAIMERS = {
   sample:
@@ -14,6 +14,13 @@ export const DISCLAIMERS = {
     (BUSINESS.isCAA
       ? "We are an IRS Certifying Acceptance Agent and can verify certain original identity documents at our office."
       : "We are not an IRS Certifying Acceptance Agent and cannot verify original documents."),
+  audit: BUSINESS.representsAtAudit
+    ? "If you are audited on a return we prepared, we can represent you before the IRS; ask us about the fee before we begin."
+    : "We do not represent clients in IRS or New York State audits. If you are audited, we can give you a copy of your return and our records, and you may want to contact a CPA, enrolled agent or attorney.",
+  billOfRights:
+    "Before we discuss your taxes, we give you the Consumer Bill of Rights Regarding Tax Preparers. You are entitled to a written estimate of all fees, a copy of your return, and an itemized receipt.",
+  taxInfoUse:
+    "We use the information from your tax return only to prepare and file your return and to provide services you ask for. Federal law (Internal Revenue Code §7216) does not let us use or share it for any other purpose, including marketing, without your signed consent.",
   immigration:
     "We do not provide immigration services or legal advice and cannot help with immigration forms. For immigration questions, talk to a licensed lawyer or a DOJ-accredited representative at a recognized nonprofit.",
   // NY Executive Law §135-b; 19 NYCRR 182.1(b). Verbatim — do not edit.
@@ -21,7 +28,9 @@ export const DISCLAIMERS = {
     "I am not an attorney licensed to practice law and may not give legal advice about immigration or any other legal matter or accept fees for legal advice.",
   notaryEs:
     "No estoy facultado para ejercer la profesión de abogado y no puedo brindar asesoría legal sobre inmigración o ningún otro asunto legal como tampoco puedo cobrar honorarios por la asesoría legal.",
-  money: `Money transfers are provided by ${mt.provider} (${mt.legalName}, NMLS ID ${mt.nmlsId}), a licensed money transmitter. We act as its agent under a written contract and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay.`,
+  money:
+    (moneyProvider ? `Money transfers are provided by ${moneyProvider}, a licensed money transmitter. ` : "Money transfers are provided by a licensed money transmitter. ") +
+    "We act as its authorized agent and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay. Ask us for the company's name and license details at the counter.",
   carrier:
     (BUSINESS.uspsApprovedProvider ? "We are a USPS Approved Postal Provider. " : "") +
     "FedEx, UPS, USPS and DHL are trademarks of their owners, named only to describe our services. " +

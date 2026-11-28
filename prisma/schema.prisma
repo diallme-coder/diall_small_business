@@ -394,6 +394,8 @@ model ContactMessage {
 model NewsletterSubscriber {
   id             String    @id @default(cuid())
   email          String    @unique @db.VarChar(200)
+  // Put /unsubscribe?token=<unsubscribeToken> in every newsletter email (CAN-SPAM opt-out link).
+  unsubscribeToken String  @unique @default(cuid())
   consentAt      DateTime  @default(now())
   unsubscribedAt DateTime?
 }

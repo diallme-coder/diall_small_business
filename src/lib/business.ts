@@ -28,17 +28,22 @@ export const BUSINESS = {
   appointmentMinutes: 60,
   appointmentsPerSlot: 2, // preparers available at the same time
 
-  // Compliance switches — see docs/compliance-notes.md
+  // Compliance switches — see docs/compliance-notes.md and docs/legal-review.md
   isCAA: true, // IRS Certifying Acceptance Agent
+  // NYC rules require telling clients whether you will represent them in an audit. Only set true
+  // if a CPA, enrolled agent or attorney on staff actually provides audit representation.
+  representsAtAudit: false,
   uspsApprovedProvider: true,
-  moneyTransfer: {
-    provider: "SikaCash",
-    legalName: "Africa Remittance Company LLC",
-    nmlsId: "1571998",
-  },
+  // Money transfers go through a licensed money transmitter the store is an agent for.
+  // No provider is named on the site; add one here only after an attorney approves the wording.
+  moneyTransfer: { provider: null as string | null },
 } as const;
 
 export type HoursRow = (typeof BUSINESS.hours)[number];
+
+// NYC law: give every tax client the Consumer Bill of Rights Regarding Tax Preparers before any
+// discussion of tax preparation. The page links the official versions in many languages.
+export const NYC_TAX_BILL_OF_RIGHTS_URL = "https://www.nyc.gov/site/dca/talk-money/file-your-taxes-rights.page";
 
 export function fullAddress(): string {
   const a = BUSINESS.address;
