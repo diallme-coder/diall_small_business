@@ -68,7 +68,7 @@ export default function PrivacyPage() {
           <li>With a shipping carrier (FedEx, UPS, USPS or DHL) when we ship a package for you.</li>
           <li>With the licensed money transmitter we work with, when you send money through us.</li>
           <li>
-            With service providers that run our systems for us under contracts that require them to protect your information: website hosting, our database, sign-in (Clerk), card payments (Stripe) and encrypted document storage (Cloudflare).
+            With service providers that run our systems for us under contracts that require them to protect your information: website hosting, our database, sign-in (Clerk), card payments (Stripe) and encrypted document storage (Vercel).
           </li>
           <li>When the law requires it, for example a subpoena, or to protect against fraud or a security threat.</li>
           <li>With anyone else only if you ask us to, or give us written consent.</li>

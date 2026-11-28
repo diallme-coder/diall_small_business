@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
-import { deleteObject } from "@/lib/r2";
+import { deleteObject } from "@/lib/file-storage";
 import { jsonError, jsonResponse } from "@/lib/http";
 import { findAccessibleDocument, logDocumentAction } from "@/lib/documents";
 

@@ -1,6 +1,6 @@
 # Architecture & build contract
 
-Next.js 15 (App Router, `src/`), React 19, TypeScript (strict), Tailwind CSS v4, PostgreSQL + Prisma 6, Clerk auth, Stripe Checkout, Cloudflare R2 (S3 API) for documents, pdf-lib for PDFs.
+Next.js 15 (App Router, `src/`), React 19, TypeScript (strict), Tailwind CSS v4, PostgreSQL + Prisma 6, Clerk auth, Stripe Checkout, Vercel Blob (private store) for documents, pdf-lib for PDFs.
 
 ## Rules for every contributor
 1. **Read first:** `prisma/schema.prisma`, `src/lib/*`, `src/components/ui/index.tsx`, `src/app/globals.css`. These are shared. Do not edit them; if you need a change, say so in your report.
@@ -66,7 +66,7 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/http.ts` | `jsonResponse`, `jsonError` for route handlers (always `no-store`) | no |
 | `src/lib/pdf/text.ts` | `toWinAnsi`, `wrapText` for pdf-lib | yes |
 | `src/lib/rate-limit.ts` | `recordHitAndCheckLimit`, `clientIp` | no |
-| `src/lib/r2.ts` | Presigned URLs, `headObject`, `readObjectPrefix` (signature check), `deleteObject` | no |
+| `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `openObject` (download stream), `deleteObject` | no |
 
 ## Security notes
 - **Rate limiting:** `isRateLimited` was renamed `recordHitAndCheckLimit` (same signature). The client IP is `x-real-ip`, else the last `x-forwarded-for` entry (the one our proxy appended; earlier entries are client-controlled). Expired keys are pruned and the map is capped at 10,000 keys.

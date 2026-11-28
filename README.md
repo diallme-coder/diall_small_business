@@ -19,14 +19,14 @@ Staff get an admin area for:
 - an inbox
 - reports
 
-**Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · PostgreSQL + Prisma 6 · Clerk · Stripe Checkout · Cloudflare R2 · pdf-lib
+**Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · PostgreSQL + Prisma 6 · Clerk · Stripe Checkout · Vercel Blob · pdf-lib
 
 > The site ships with **sample** business details and prices. They live in `src/lib/business.ts` (and `isSample: true` shows a banner). Replace them before launch.
 
 ## 1. Prerequisites
 - Node.js 20.9+ and npm
 - A PostgreSQL database (Neon, Supabase, Render, or local)
-- Accounts for: [Clerk](https://dashboard.clerk.com), [Stripe](https://dashboard.stripe.com), [Cloudflare R2](https://dash.cloudflare.com)
+- Accounts for: [Clerk](https://dashboard.clerk.com), [Stripe](https://dashboard.stripe.com), [Vercel](https://vercel.com) (for Blob storage)
 
 ## 2. Install and configure
 ```bash
@@ -55,15 +55,13 @@ Before deploying, run `npm run typecheck` and `npm run build`.
 3. Copy the endpoint's signing secret into `STRIPE_WEBHOOK_SECRET`.
 4. To test locally, run `stripe listen --forward-to localhost:3000/api/stripe/webhook` and pay with card `4242 4242 4242 4242`.
 
-### Cloudflare R2 (tax documents)
-1. Create a **private** bucket (no public access, no r2.dev URL), for example `diall-tax-documents`.
-2. Create an R2 API token with Object Read & Write on that bucket only. Put the account ID, access key ID, secret access key and bucket name in `.env.local`.
-3. Add a **CORS rule** to the bucket. Browsers upload directly to R2, and uploads fail without it:
-   ```json
-   [{ "AllowedOrigins": ["http://localhost:3000", "https://<your-domain>"],
-      "AllowedMethods": ["PUT"], "AllowedHeaders": ["content-type"], "MaxAgeSeconds": 3600 }]
-   ```
-4. Add a lifecycle rule that deletes abandoned uploads. Unconfirmed uploads are never cleaned up by the app.
+### Vercel Blob (tax documents)
+1. In the Vercel project, open **Storage → Create → Blob** and set access to **Private**. Connect it to the project.
+   Vercel adds `BLOB_STORE_ID`; on Vercel the SDK signs in with the project's OIDC token, so there are no keys to copy.
+2. For local development, run `vercel env pull` to get the store id and a development token.
+3. Browsers upload straight to the store with 5-minute signed URLs limited to one file type and size.
+   Downloads are streamed by `/api/documents/[id]/download` only after the access check.
+4. Abandoned uploads (never confirmed) are not cleaned up by the app yet.
 
 ### PostgreSQL
 Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migrate deploy`) on each release.
@@ -72,7 +70,7 @@ Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migra
 1. Import the GitHub repository.
 2. Add every variable from `.env.example`.
 3. Set `NEXT_PUBLIC_SITE_URL` to the live URL.
-4. Point the Stripe webhook and the R2 CORS rule at the live domain.
+4. Point the Stripe webhook at the live domain.
 
 ## 5. Things to finish before launch
 - `src/lib/business.ts`:

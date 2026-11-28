@@ -28,7 +28,7 @@ function buildContentSecurityPolicy(): string {
     "default-src": ["'self'"],
     // Next.js inlines bootstrap scripts; 'unsafe-eval' is only needed by the dev server.
     "script-src": ["'self'", "'unsafe-inline'", ...(isProduction ? [] : ["'unsafe-eval'"]), ...clerk, turnstile, clerkProtect],
-    "connect-src": ["'self'", ...clerk, clerkProtect, clerkProtectProbes, "https://*.r2.cloudflarestorage.com", "https://clerk-telemetry.com"],
+    "connect-src": ["'self'", ...clerk, clerkProtect, clerkProtectProbes, "https://vercel.com", "https://*.blob.vercel-storage.com", "https://clerk-telemetry.com"],
     "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com"],
     "style-src": ["'self'", "'unsafe-inline'"],
     "font-src": ["'self'", "data:"],

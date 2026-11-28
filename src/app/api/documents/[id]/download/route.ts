@@ -1,13 +1,14 @@
-import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
-import { presignDownload } from "@/lib/r2";
+import { openObject } from "@/lib/file-storage";
+import { contentDispositionName } from "@/lib/file-names";
 import { jsonError } from "@/lib/http";
 import { findAccessibleDocument, logDocumentAction } from "@/lib/documents";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/** Streams a private document to a signed-in user who may see it. The file has no public link of its own. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
@@ -16,8 +17,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const doc = await findAccessibleDocument(user, id);
   if (!doc || (doc.status !== "RECEIVED" && doc.status !== "REVIEWED")) return jsonError(404, "Document not found.");
 
-  // Log before issuing the URL so every issued link has an audit row.
+  const stream = await openObject(doc.storageKey);
+  if (!stream) return jsonError(404, "Document not found.");
+
+  // Log before sending any bytes so every download has an audit row.
   await logDocumentAction(doc.id, user.id, "DOWNLOAD_URL_ISSUED", await clientIp());
-  const url = await presignDownload(doc.storageKey, doc.fileName);
-  return NextResponse.redirect(url, { status: 302, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": doc.contentType,
+      "Content-Disposition": `attachment; filename="${contentDispositionName(doc.fileName)}"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+    },
+  });
 }

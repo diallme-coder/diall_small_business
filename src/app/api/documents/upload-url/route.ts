@@ -4,7 +4,7 @@ import { DocumentCategory } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 import { clientIp, recordHitAndCheckLimit } from "@/lib/rate-limit";
-import { presignUpload } from "@/lib/r2";
+import { presignUpload } from "@/lib/file-storage";
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, isAllowedUploadType } from "@/lib/upload-rules";
 import { sanitizeFileName } from "@/lib/file-names";
 import { jsonError, jsonResponse } from "@/lib/http";

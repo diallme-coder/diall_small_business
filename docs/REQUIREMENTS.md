@@ -64,5 +64,5 @@ View appointments · View invoices · Download receipts · Upload documents · C
 ## Decisions taken
 - No carrier API yet: tracking links to each carrier's own tracking page; quotes are an instant **estimate** plus a request the office answers. "Label printing" = an in-store package/drop-off label PDF and a note that carrier postage labels are printed at the counter.
 - Google Reviews: a "Read our reviews / Leave a review on Google" call-to-action using `BUSINESS.googleReviewsUrl`; no scraped or invented reviews. Testimonials render only real entries from `TESTIMONIALS` (hidden while empty).
-- Documents: private Cloudflare R2 bucket, presigned URLs, audit log.
+- Documents: private Vercel Blob store, presigned upload URLs, downloads streamed only after an access check, audit log.
 - Build happens on the owner's computer; this workspace cannot install packages.

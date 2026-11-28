@@ -2,7 +2,7 @@ import type { Document } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
-import { deleteObject, headObject, readObjectPrefix } from "@/lib/r2";
+import { deleteObject, headObject, readObjectPrefix } from "@/lib/file-storage";
 import { isAllowedUploadType, matchesMagicBytes } from "@/lib/upload-rules";
 import { jsonError, jsonResponse } from "@/lib/http";
 import { findAccessibleDocument, logDocumentAction } from "@/lib/documents";

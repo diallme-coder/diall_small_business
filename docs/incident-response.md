@@ -8,7 +8,7 @@ Day 0 is the day you **discover** the incident. The New York and FTC deadlines b
 ## Steps
 1. **Contain (same day).**
    - Reset the affected staff passwords and sign out all sessions in Clerk.
-   - Rotate the R2 API token, the Stripe secret key, the webhook secret and the database password if there is any chance they were exposed.
+   - Disconnect and reconnect the Blob store (rotates its credentials), the Stripe secret key, the webhook secret and the database password if there is any chance they were exposed.
    - Turn off any public link.
    - Call your attorney.
 2. **Preserve evidence.** Export the `DocumentAccessLog` rows for the period, and keep the hosting and Clerk logs. Don't delete anything.
