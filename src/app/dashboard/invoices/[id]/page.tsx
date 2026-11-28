@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PayButton } from "@/components/billing/PayButton";
+import { InvoicePayAction } from "@/components/billing/InvoicePayAction";
 import { PrintButton } from "@/components/billing/PrintButton";
 import { PrintableReceipt } from "@/components/billing/PrintableReceipt";
 import { ButtonLink, PageHeader } from "@/components/ui";
@@ -27,7 +27,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
           title={invoice.receipt ? "Receipt" : "Invoice"}
           actions={
             <>
-              {invoice.status === "OPEN" && <PayButton invoiceId={invoice.id} />}
+              {invoice.status === "OPEN" && <InvoicePayAction invoiceId={invoice.id} />}
               <PrintButton />
               {invoice.receipt && <ButtonLink href={`/api/receipts/${invoice.receipt.id}`} variant="secondary" prefetch={false}>Download receipt (PDF)</ButtonLink>}
               <ButtonLink href="/dashboard/invoices" variant="ghost">All invoices</ButtonLink>

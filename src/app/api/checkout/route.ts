@@ -6,7 +6,7 @@ import { STRIPE_MIN_CENTS } from "@/lib/billing";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { jsonError, jsonResponse } from "@/lib/http";
-import { stripe } from "@/lib/stripe";
+import { paymentsEnabled, stripe } from "@/lib/stripe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,6 +62,7 @@ async function startCheckout(invoice: CheckoutInvoice, customerEmail: string): P
 }
 
 export async function POST(req: Request) {
+  if (!paymentsEnabled()) return jsonError(503, "Online payment isn't available yet. Please pay at the office.");
   const user = await getCurrentUser();
   if (!user) return jsonError(401, "Please sign in.");
   if (!user.customerId) return jsonError(403, "This login is not linked to a customer record.");

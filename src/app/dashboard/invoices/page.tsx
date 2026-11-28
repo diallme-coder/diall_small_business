@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PayButton } from "@/components/billing/PayButton";
+import { InvoicePayAction } from "@/components/billing/InvoicePayAction";
 import { PaymentPendingRefresh } from "@/components/billing/PaymentPendingRefresh";
 import { StatusBadge } from "@/components/billing/StatusBadge";
 import { ButtonLink, Card, EmptyState, Notice, PageHeader } from "@/components/ui";
@@ -56,7 +56,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   </div>
                   <div className="flex items-center gap-4">
                     <p className="text-lg font-bold tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</p>
-                    <PayButton invoiceId={invoice.id} />
+                    <InvoicePayAction invoiceId={invoice.id} />
                   </div>
                 </Card>
               </li>
