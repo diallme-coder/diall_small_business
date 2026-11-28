@@ -6,9 +6,12 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// DATABASE_URL: pooled connection the app uses at runtime (Supabase: transaction pooler, port 6543,
+// with ?pgbouncer=true&connection_limit=1). DIRECT_URL: direct/session connection used by migrations.
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 // ─── People ────────────────────────────────────────────────────────────────
