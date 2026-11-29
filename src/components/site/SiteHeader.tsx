@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SignedIn, SignedOut, UserButton } from "@clerk/nextjs";
+import { Show, UserButton } from "@clerk/nextjs";
 import { ButtonLink } from "@/components/ui";
 import { BUSINESS } from "@/lib/business";
 import { AuthLinks } from "./AuthLinks";
@@ -47,17 +47,17 @@ export function SiteHeader() {
               <ButtonLink href="/book" size="lg" className="flex-1">
                 Book now
               </ButtonLink>
-              <SignedOut>
+              <Show when="signed-out">
                 <ButtonLink href="/sign-in" variant="secondary" size="lg" className="flex-1">
                   Sign in
                 </ButtonLink>
-              </SignedOut>
-              <SignedIn>
+              </Show>
+              <Show when="signed-in">
                 <ButtonLink href="/dashboard" variant="secondary" size="lg" className="flex-1">
                   Dashboard
                 </ButtonLink>
                 <UserButton />
-              </SignedIn>
+              </Show>
             </div>
           </MobileMenu>
         </div>

@@ -1,4 +1,4 @@
-import { SignedIn, SignedOut } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { ButtonLink, Card } from "@/components/ui";
 import { ACCEPTED_FILES_TEXT } from "@/lib/upload-rules";
 import { DOCUMENT_CATEGORY } from "@/lib/status-display";
@@ -30,13 +30,13 @@ export function UploadPortalTeaser() {
           ))}
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
-          <SignedOut>
+          <Show when="signed-out">
             <ButtonLink href="/sign-up">Create an account to upload</ButtonLink>
             <ButtonLink href="/sign-in" variant="secondary">Sign in</ButtonLink>
-          </SignedOut>
-          <SignedIn>
+          </Show>
+          <Show when="signed-in">
             <ButtonLink href="/dashboard/documents">Go to my documents</ButtonLink>
-          </SignedIn>
+          </Show>
         </div>
       </div>
     </Card>
