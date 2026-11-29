@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/site/LegalPage";
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 
 export const metadata: Metadata = { title: "Privacy policy" };
@@ -10,10 +10,10 @@ export const metadata: Metadata = { title: "Privacy policy" };
 // IRC §7216 limits on tax return information, the FTC Safeguards Rule, NY GBL §899-aa/bb
 // (SHIELD Act) and CAN-SPAM. See docs/legal-review.md. Have a New York attorney confirm before launch.
 
-const mail = <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>;
-const phone = <a href={`tel:${BUSINESS.phoneE164}`}>{BUSINESS.phoneDisplay}</a>;
-
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const business = await getBusiness();
+  const mail = <a href={`mailto:${business.email}`}>{business.email}</a>;
+  const phone = <a href={`tel:${business.phoneE164}`}>{business.phone}</a>;
   return (
     <LegalPage title="Privacy policy">
       <LegalSection title="Summary">
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
 
       <LegalSection title="Who we are">
         <p>
-          {BUSINESS.legalName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) runs this website and our office at {fullAddress()}. Contact us about privacy at {mail} or {phone}.
+          {business.legalName} (&ldquo;we&rdquo;, &ldquo;us&rdquo;) runs this website and our office at {business.fullAddress}. Contact us about privacy at {mail} or {phone}.
         </p>
         <p>
           Because we prepare tax returns, federal law treats us as a financial institution. This notice explains what nonpublic personal information we collect, how we use and share it, and how we protect it.

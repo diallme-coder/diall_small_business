@@ -1,9 +1,8 @@
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { buttonClass } from "@/components/ui";
 import { Icon } from "./Icon";
 
 const ON_NAVY_OUTLINE = "border-white! bg-transparent! text-white! hover:bg-white/10!";
-const MAPS_SEARCH_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(BUSINESS.googleMapsQuery)}`;
 
 function ExternalButton({ href, children, variant }: { href: string; children: string; variant: "primary" | "secondary" }) {
   return (
@@ -21,8 +20,10 @@ function ExternalButton({ href, children, variant }: { href: string; children: s
 }
 
 /** No reviews or ratings are shown: without a reviews link it only points to our Google listing. */
-export function ReviewsCta() {
-  const reviewsUrl = BUSINESS.googleReviewsUrl;
+export async function ReviewsCta() {
+  const business = await getBusiness();
+  const reviewsUrl = business.googleReviewsUrl;
+  const mapsSearchUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.googleMapsQuery)}`;
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-navy p-6 text-white">
       <div>
@@ -38,7 +39,7 @@ export function ReviewsCta() {
             <ExternalButton href={reviewsUrl} variant="secondary">Leave a review</ExternalButton>
           </>
         ) : (
-          <ExternalButton href={MAPS_SEARCH_URL} variant="primary">Find us on Google</ExternalButton>
+          <ExternalButton href={mapsSearchUrl} variant="primary">Find us on Google</ExternalButton>
         )}
       </div>
     </div>

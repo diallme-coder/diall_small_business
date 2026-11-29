@@ -1,4 +1,4 @@
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { FEE_LABEL, detailRows, type ReceiptData } from "@/lib/billing";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatCents } from "@/lib/money";
@@ -12,7 +12,8 @@ const printCss = `
   @page { margin: 0.6in; }
 }`;
 
-export function PrintableReceipt({ data }: { data: ReceiptData }) {
+export async function PrintableReceipt({ data }: { data: ReceiptData }) {
+  const business = await getBusiness();
   const money = (cents: number) => formatCents(cents, data.currency);
   const { summary } = data;
   return (
@@ -21,9 +22,9 @@ export function PrintableReceipt({ data }: { data: ReceiptData }) {
 
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
         <div>
-          <p className="text-xl font-bold">{BUSINESS.name}</p>
-          <p className="text-sm text-ink-muted">{fullAddress()}</p>
-          <p className="text-sm text-ink-muted">{BUSINESS.phoneDisplay}</p>
+          <p className="text-xl font-bold">{business.name}</p>
+          <p className="text-sm text-ink-muted">{business.fullAddress}</p>
+          <p className="text-sm text-ink-muted">{business.phone}</p>
         </div>
         <div className="text-right">
           <p className="text-xl font-bold uppercase">{data.title}</p>

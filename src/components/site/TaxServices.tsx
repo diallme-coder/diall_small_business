@@ -4,7 +4,8 @@ import { TaxRightsNotice } from "./TaxRightsNotice";
 import { Icon } from "./Icon";
 import { PriceTag } from "./PriceTag";
 import { Section } from "./Section";
-import { TAX_GROUPS, type CatalogGroup } from "./service-catalog";
+import { taxGroups, type CatalogGroup } from "./service-catalog";
+import { getBusiness } from "@/lib/business-settings";
 
 function ServiceCard({ group }: { group: CatalogGroup }) {
   return (
@@ -36,11 +37,12 @@ function ServiceCard({ group }: { group: CatalogGroup }) {
   );
 }
 
-export function TaxServices() {
+export async function TaxServices() {
+  const { prices } = await getBusiness();
   return (
     <Section id="tax-services" eyebrow="Tax services" title="Tax help for individuals, families and businesses" intro="Pick the service that fits. You see the final price before we begin.">
       <div className="grid gap-5 md:grid-cols-2">
-        {TAX_GROUPS.map((group) => (
+        {taxGroups(prices).map((group) => (
           <ServiceCard key={group.id} group={group} />
         ))}
       </div>

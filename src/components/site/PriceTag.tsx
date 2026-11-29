@@ -1,4 +1,4 @@
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { formatDollars } from "@/lib/money";
 
 export function SampleMark() {
@@ -10,7 +10,8 @@ export function priceLabel(amount: number): string {
 }
 
 /** "starting at" price with a sample marker while the business facts are placeholders. */
-export function PriceTag({ amount }: { amount: number }) {
+export async function PriceTag({ amount }: { amount: number }) {
+  const { isSample } = await getBusiness();
   return (
     <span className="flex flex-none flex-col items-end gap-1 text-right leading-tight">
       {amount === 0 ? (
@@ -21,7 +22,7 @@ export function PriceTag({ amount }: { amount: number }) {
           <span className="font-display text-xl font-extrabold text-navy">{priceLabel(amount)}</span>
         </>
       )}
-      {BUSINESS.isSample && <SampleMark />}
+      {isSample && <SampleMark />}
     </span>
   );
 }

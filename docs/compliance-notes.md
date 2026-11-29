@@ -34,4 +34,4 @@ Not legal advice. Researched 2026-11-26 from official sources. Confirm with coun
 - **Carriers: USPS Approved Postal Provider only** (`CONFIG.uspsApprovedProvider = true`). For FedEx, UPS and DHL the site still says the business is independent and not an authorized outlet. A USPS logo needs approval through the Approved Postal Provider program, so the site uses text names only.
 
 ## Still open
-- Real name, address, phone, hours and prices. When they are in, set `CONFIG.isSample = false`.
+- Real name, address, phone, hours and prices. Enter them in Admin → Business settings and untick the sample notice.

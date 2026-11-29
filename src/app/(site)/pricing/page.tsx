@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { ButtonLink, TableWrap } from "@/components/ui";
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatDollars } from "@/lib/money";
 import { Container } from "@/components/site/Container";
 import { PageBanner } from "@/components/site/PageBanner";
 import { priceLabel, SampleMark } from "@/components/site/PriceTag";
-import { NOTARY_FEE_DOLLARS, TAX_GROUPS } from "@/components/site/service-catalog";
+import { NOTARY_FEE_DOLLARS, taxGroups } from "@/components/site/service-catalog";
 
 export const metadata: Metadata = { title: "Pricing" };
 
@@ -17,7 +17,7 @@ const OTHER_SERVICES: ReadonlyArray<{ service: string; price: string }> = [
   { service: "Printing, copies and scanning", price: "Ask at the counter" },
 ];
 
-function PriceTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ label: string; amount: number }> }) {
+function PriceTable({ caption, rows, isSample }: { caption: string; rows: ReadonlyArray<{ label: string; amount: number }>; isSample: boolean }) {
   return (
     <TableWrap>
       <table className="w-full text-left">
@@ -34,7 +34,7 @@ function PriceTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ 
               <th scope="row" className="px-4 py-3 font-medium text-ink">{row.label}</th>
               <td className="px-4 py-3 text-right">
                 <span className="font-display text-lg font-extrabold text-navy">{priceLabel(row.amount)}</span>
-                {BUSINESS.isSample && (
+                {isSample && (
                   <span className="ml-2 inline-block">
                     <SampleMark />
                   </span>
@@ -48,14 +48,15 @@ function PriceTable({ caption, rows }: { caption: string; rows: ReadonlyArray<{ 
   );
 }
 
-export default function PricingPage() {
+export default async function PricingPage() {
+  const { prices, isSample } = await getBusiness();
   return (
     <>
       <PageBanner eyebrow="Pricing" title="Clear prices, no surprises" description="Starting prices for our most requested services. We confirm your final price before we begin." />
       <Container className="space-y-10 py-14 sm:py-20">
         <div className="grid gap-6 lg:grid-cols-2">
-          {TAX_GROUPS.map((group) => (
-            <PriceTable key={group.id} caption={group.title} rows={group.lines} />
+          {taxGroups(prices).map((group) => (
+            <PriceTable key={group.id} caption={group.title} rows={group.lines} isSample={isSample} />
           ))}
         </div>
 
@@ -85,7 +86,7 @@ export default function PricingPage() {
         <div className="space-y-2 text-sm text-ink-muted">
           <p>{DISCLAIMERS.pricing}</p>
           <p>{DISCLAIMERS.tax}</p>
-          {BUSINESS.isSample && <p>{DISCLAIMERS.sample}</p>}
+          {isSample && <p>{DISCLAIMERS.sample}</p>}
         </div>
 
         <div className="flex flex-wrap gap-3">

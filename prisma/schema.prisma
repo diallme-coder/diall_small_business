@@ -1,6 +1,6 @@
 // Data model for Diall Tax & Ship Center.
 // Sensitive-data rule: never add columns for SSN, ITIN, bank account or card numbers.
-// Tax documents live in a private Cloudflare R2 bucket; this database stores only metadata.
+// Tax documents live in a private Vercel Blob store; this database stores only metadata.
 
 generator client {
   provider = "prisma-client-js"
@@ -402,4 +402,16 @@ model NewsletterSubscriber {
   unsubscribeToken String  @unique @default(cuid())
   consentAt      DateTime  @default(now())
   unsubscribedAt DateTime?
+}
+
+// ─── Site settings ─────────────────────────────────────────────────────────
+
+// One row (id "default") holding the business details staff edit in Admin → Business settings:
+// name, contact details, address, hours, prices and promotions. Validated by src/lib/business-profile.ts;
+// fields missing here fall back to that file's defaults.
+model BusinessSettings {
+  id          String   @id @default("default")
+  data        Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
 }

@@ -3,12 +3,14 @@ import { ButtonLink } from "@/components/ui";
 import { Container } from "@/components/site/Container";
 import { FaqHashOpener } from "@/components/site/FaqHashOpener";
 import { FaqList } from "@/components/site/FaqList";
-import { FAQ_ITEMS, FAQ_TOPICS } from "@/components/site/faq-data";
+import { FAQ_TOPICS, faqItems } from "@/components/site/faq-data";
+import { getBusiness } from "@/lib/business-settings";
 import { PageBanner } from "@/components/site/PageBanner";
 
 export const metadata: Metadata = { title: "Frequently asked questions" };
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const items = faqItems(await getBusiness());
   return (
     <>
       <PageBanner eyebrow="FAQ" title="Frequently asked questions" description="Straight answers about taxes, shipping, payments and our office." />
@@ -19,7 +21,7 @@ export default function FaqPage() {
             <h2 id={`faq-${topic.id}`} className="mb-4 font-display text-2xl font-extrabold text-navy">
               {topic.title}
             </h2>
-            <FaqList items={FAQ_ITEMS.filter((item) => item.topic === topic.id)} />
+            <FaqList items={items.filter((item) => item.topic === topic.id)} />
           </section>
         ))}
         <div className="rounded-2xl bg-kraft-light p-6">

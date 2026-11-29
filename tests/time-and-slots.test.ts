@@ -3,6 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { businessYear, dayBoundsUtc, zonedTimeToUtc } from "../src/lib/business-time";
 import { bookableSlots, findBookableSlot, openSlots, slotsForDate } from "../src/lib/appointments";
+import { DEFAULT_PROFILE, deriveBusiness } from "../src/lib/business-profile";
+
+const HOURS = deriveBusiness(DEFAULT_PROFILE).hours;
 
 const HOUR = 3_600_000;
 
@@ -26,7 +29,7 @@ test("New Year's Eve late evening still counts as the old year in New York", () 
 });
 
 test("a weekday has ten one-hour slots, 9 AM to 6 PM, the last ending at 7 PM", () => {
-  const slots = slotsForDate("2026-12-07"); // Monday
+  const slots = slotsForDate("2026-12-07", HOURS); // Monday
   assert.equal(slots.length, 10);
   assert.equal(slots[0]?.time, "09:00");
   assert.equal(slots.at(-1)?.time, "18:00");
@@ -34,26 +37,26 @@ test("a weekday has ten one-hour slots, 9 AM to 6 PM, the last ending at 7 PM", 
 });
 
 test("Saturday is open, Sunday is closed", () => {
-  assert.equal(slotsForDate("2026-12-05").length, 10); // Saturday
-  assert.equal(slotsForDate("2026-12-06").length, 0); // Sunday
-  assert.equal(slotsForDate("not-a-date").length, 0);
+  assert.equal(slotsForDate("2026-12-05", HOURS).length, 10); // Saturday
+  assert.equal(slotsForDate("2026-12-06", HOURS).length, 0); // Sunday
+  assert.equal(slotsForDate("not-a-date", HOURS).length, 0);
 });
 
 test("past slots and dates beyond 60 days are not bookable", () => {
   const now = new Date("2026-12-07T17:30:00Z"); // 12:30 PM in New York
-  const today = bookableSlots("2026-12-07", now).map((s) => s.time);
+  const today = bookableSlots("2026-12-07", now, HOURS).map((s) => s.time);
   assert.ok(!today.includes("12:00"));
   assert.ok(today.includes("13:00"));
-  assert.equal(bookableSlots("2027-02-05", now).length, 10); // day 60
-  assert.equal(bookableSlots("2027-02-06", now).length, 0); // day 61
-  assert.equal(findBookableSlot("2026-12-08", "9:00", now), null); // malformed time
-  assert.ok(findBookableSlot("2026-12-08", "09:00", now));
+  assert.equal(bookableSlots("2027-02-05", now, HOURS).length, 10); // day 60
+  assert.equal(bookableSlots("2027-02-06", now, HOURS).length, 0); // day 61
+  assert.equal(findBookableSlot("2026-12-08", "9:00", now, HOURS), null); // malformed time
+  assert.ok(findBookableSlot("2026-12-08", "09:00", now, HOURS));
 });
 
 test("a slot with two bookings is full", () => {
   const now = new Date("2026-12-01T12:00:00Z");
   const nine = zonedTimeToUtc("2026-12-08", "09:00").getTime();
-  const open = openSlots("2026-12-08", now, new Map([[nine, 2]])).map((s) => s.time);
+  const open = openSlots("2026-12-08", now, new Map([[nine, 2]]), HOURS).map((s) => s.time);
   assert.ok(!open.includes("09:00"));
-  assert.ok(openSlots("2026-12-08", now, new Map([[nine, 1]])).some((s) => s.time === "09:00"));
+  assert.ok(openSlots("2026-12-08", now, new Map([[nine, 1]]), HOURS).some((s) => s.time === "09:00"));
 });

@@ -2,6 +2,7 @@
 // Times are stored in UTC; calendar math lives in business-time.ts.
 import { addDaysISO, isValidDateISO, todayISO, zonedTimeToUtc } from "./business-time";
 import { BUSINESS } from "./business";
+import type { HoursRow } from "./business-profile";
 
 export const BOOKING_WINDOW_DAYS = 60;
 
@@ -26,17 +27,17 @@ function hhmm(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function openHoursOn(weekday: number) {
-  for (const row of BUSINESS.hours) {
+function openHoursOn(hours: readonly HoursRow[], weekday: number) {
+  for (const row of hours) {
     if ("closed" in row) continue;
     if ((row.days as readonly number[]).includes(weekday)) return row;
   }
   return null;
 }
 
-/** Every slot on the grid for that day, ignoring the clock. The last slot ends at closing time. */
-export function slotsForDate(dateISO: string): Slot[] {
-  const hours = isValidDateISO(dateISO) ? openHoursOn(weekdayOf(dateISO)) : null;
+/** Every slot on the grid for that day, ignoring the clock. The last slot ends at closing time. `weeklyHours` comes from getBusiness(). */
+export function slotsForDate(dateISO: string, weeklyHours: readonly HoursRow[]): Slot[] {
+  const hours = isValidDateISO(dateISO) ? openHoursOn(weeklyHours, weekdayOf(dateISO)) : null;
   if (!hours) return [];
   const length = BUSINESS.appointmentMinutes;
   const slots: Slot[] = [];
@@ -55,21 +56,21 @@ export function bookingWindow(now: Date): { min: string; max: string } {
 }
 
 /** Slots that are open for business, in the future and inside the booking window. */
-export function bookableSlots(dateISO: string, now: Date): Slot[] {
+export function bookableSlots(dateISO: string, now: Date, hours: readonly HoursRow[]): Slot[] {
   const { min, max } = bookingWindow(now);
   if (dateISO < min || dateISO > max) return [];
-  return slotsForDate(dateISO).filter((slot) => slot.startsAt.getTime() > now.getTime());
+  return slotsForDate(dateISO, hours).filter((slot) => slot.startsAt.getTime() > now.getTime());
 }
 
 /** Bookable slots that still have room. `bookedByStart` maps a slot's start (epoch ms) to its non-cancelled bookings. */
-export function openSlots(dateISO: string, now: Date, bookedByStart: ReadonlyMap<number, number>): Slot[] {
-  return bookableSlots(dateISO, now).filter(
+export function openSlots(dateISO: string, now: Date, bookedByStart: ReadonlyMap<number, number>, hours: readonly HoursRow[]): Slot[] {
+  return bookableSlots(dateISO, now, hours).filter(
     (slot) => (bookedByStart.get(slot.startsAt.getTime()) ?? 0) < BUSINESS.appointmentsPerSlot,
   );
 }
 
 /** The bookable slot starting at `time` on that date, or null if the business does not offer it. */
-export function findBookableSlot(dateISO: string, time: string, now: Date): Slot | null {
+export function findBookableSlot(dateISO: string, time: string, now: Date, hours: readonly HoursRow[]): Slot | null {
   if (!TIME_HHMM.test(time)) return null;
-  return bookableSlots(dateISO, now).find((slot) => slot.time === time) ?? null;
+  return bookableSlots(dateISO, now, hours).find((slot) => slot.time === time) ?? null;
 }

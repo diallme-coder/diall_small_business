@@ -9,6 +9,7 @@ const ADMIN_LINKS: NavItem[] = [
   { href: "/admin/shipping", label: "Shipping" },
   { href: "/admin/billing", label: "Billing" },
   { href: "/admin/inbox", label: "Inbox" },
+  { href: "/admin/settings", label: "Business settings" },
 ];
 
 export function AdminNav() {

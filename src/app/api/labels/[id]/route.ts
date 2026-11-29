@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getCurrentUser, isStaff } from "@/lib/auth";
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { formatBusinessDate } from "@/lib/business-time";
 import { carrierName } from "@/lib/carriers";
 import { jsonError } from "@/lib/http";
@@ -23,8 +23,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const shipment = await db.shipment.findUnique({ where: { id } });
   if (!shipment) return jsonError(404, "Shipment not found.");
 
+  const business = await getBusiness();
   const pdf = await buildLabelPdf({
-    sender: { name: BUSINESS.name, addressLines: [fullAddress(), BUSINESS.phoneDisplay] },
+    sender: { name: business.name, addressLines: [business.fullAddress, business.phone] },
     recipientName: shipment.recipientName,
     destinationLines: [
       [shipment.destCity, shipment.destRegion, shipment.destPostalCode].filter(Boolean).join(", "),

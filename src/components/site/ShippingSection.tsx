@@ -4,6 +4,7 @@ import { TrackingForm } from "@/components/shipping/TrackingForm";
 import { Card } from "@/components/ui";
 import { Icon, type IconName } from "./Icon";
 import { Section } from "./Section";
+import { getBusiness } from "@/lib/business-settings";
 import { CARRIER_NAMES } from "./service-catalog";
 
 const FEATURES: ReadonlyArray<{ icon: IconName; title: string; text: string }> = [
@@ -14,7 +15,8 @@ const FEATURES: ReadonlyArray<{ icon: IconName; title: string; text: string }> =
   { icon: "tag", title: "Label printing", text: "Drop-off labels online. Carrier postage labels are printed at the counter." },
 ];
 
-export function ShippingSection() {
+export async function ShippingSection() {
+  const { address } = await getBusiness();
   return (
     <Section id="shipping" eyebrow="Shipping" title="Secure package shipping, quoted before you pay" tone="mist">
       <ul aria-label="Carriers we ship with" className="mb-8 flex flex-wrap gap-3">
@@ -40,7 +42,7 @@ export function ShippingSection() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5 sm:p-6">
           <h3 className="mb-4 font-display text-xl font-extrabold text-navy">Estimate your shipping</h3>
-          <QuoteCalculator />
+          <QuoteCalculator defaultFromZip={address.zip} />
         </Card>
         <Card className="self-start p-5 sm:p-6">
           <h3 className="mb-4 font-display text-xl font-extrabold text-navy">Track a package</h3>

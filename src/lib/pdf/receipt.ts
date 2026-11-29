@@ -1,6 +1,9 @@
 // Pure PDF renderer: ReceiptData in, bytes out. No IO.
 import { PDFDocument, StandardFonts, rgb, type Color, type PDFFont, type PDFPage } from "pdf-lib";
-import { BUSINESS, fullAddress } from "../business";
+import type { Business } from "../business-profile";
+
+/** Who issues the receipt: the saved business details. */
+export type ReceiptIssuer = Pick<Business, "name" | "fullAddress" | "phone">;
 import { DISCLAIMERS } from "../disclaimers";
 import { FEE_LABEL, detailRows, type ReceiptData } from "../billing";
 import { formatCents } from "../money";
@@ -61,14 +64,14 @@ function createWriter(doc: PDFDocument, regular: PDFFont, bold: PDFFont) {
   };
 }
 
-function drawHeader(w: Writer, data: ReceiptData) {
-  w.text(BUSINESS.name, { size: 18, bold: true });
+function drawHeader(w: Writer, data: ReceiptData, issuer: ReceiptIssuer) {
+  w.text(issuer.name, { size: 18, bold: true });
   w.text(data.title.toUpperCase(), { size: 18, bold: true, align: "right" });
   w.skip(24);
-  w.text(fullAddress(), { size: 9, color: MUTED });
+  w.text(issuer.fullAddress, { size: 9, color: MUTED });
   w.text(`No. ${data.number}`, { size: 11, bold: true, align: "right" });
   w.skip(13);
-  w.text(BUSINESS.phoneDisplay, { size: 9, color: MUTED });
+  w.text(issuer.phone, { size: 9, color: MUTED });
   w.skip(20);
   w.rule();
   w.skip(16);
@@ -149,14 +152,14 @@ function drawFooter(w: Writer, data: ReceiptData) {
   w.paragraph(DISCLAIMERS.tax, 7.5);
 }
 
-export async function renderReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
+export async function renderReceiptPdf(data: ReceiptData, issuer: ReceiptIssuer): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.setTitle(`${data.title} ${data.number}`);
-  doc.setAuthor(BUSINESS.name);
+  doc.setAuthor(issuer.name);
   const [regular, bold] = await Promise.all([doc.embedFont(StandardFonts.Helvetica), doc.embedFont(StandardFonts.HelveticaBold)]);
   const writer = createWriter(doc, regular, bold);
 
-  drawHeader(writer, data);
+  drawHeader(writer, data, issuer);
   drawDetails(writer, data);
   drawItems(writer, data);
   drawTotals(writer, data);

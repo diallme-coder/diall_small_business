@@ -1,6 +1,11 @@
-import { BUSINESS } from "@/lib/business";
+import type { Business } from "@/lib/business-profile";
 
-export const phoneHref = `tel:${BUSINESS.phoneE164}`;
-export const whatsappHref = `https://wa.me/${BUSINESS.whatsappE164}`;
-export const emailHref = `mailto:${BUSINESS.email}`;
-export const directionsHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(BUSINESS.googleMapsQuery)}`;
+/** Links built from the saved business details. */
+export function contactLinks(business: Business) {
+  return {
+    phoneHref: `tel:${business.phoneE164}`,
+    whatsappHref: `https://wa.me/${business.whatsapp}`,
+    emailHref: `mailto:${business.email}`,
+    directionsHref: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(business.googleMapsQuery)}`,
+  };
+}

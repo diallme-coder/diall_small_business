@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { Container } from "./Container";
 import { CounterScene } from "./CounterScene";
 import { hoursSummary } from "./hours";
@@ -20,12 +21,13 @@ function HeroFact({ icon, children }: { icon: IconName; children: ReactNode }) {
   );
 }
 
-export function Hero() {
+export async function Hero() {
+  const business = await getBusiness();
   return (
     <section aria-labelledby="hero-heading" className="bg-navy-dark text-white">
       <Container className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
         <div>
-          <p className="rise text-sm font-bold uppercase tracking-[0.16em] text-signal-light">{BUSINESS.address.city}, {BUSINESS.address.state}</p>
+          <p className="rise text-sm font-bold uppercase tracking-[0.16em] text-signal-light">{business.address.city}, {business.address.state}</p>
           <h1 id="hero-heading" style={riseDelay(80)} className="rise mt-3 font-display text-4xl font-extrabold leading-[1.04] tracking-tight text-balance sm:text-5xl lg:text-6xl">
             Tax Preparation &amp; Shipping Center
           </h1>
@@ -41,11 +43,11 @@ export function Hero() {
           <ul style={riseDelay(320)} className="rise mt-10 grid gap-4 text-sm text-on-navy sm:grid-cols-2">
             <HeroFact icon="clock">
               <span className="block font-semibold text-white">Hours</span>
-              {hoursSummary()}
+              {hoursSummary(business.hours)}
             </HeroFact>
             <HeroFact icon="pin">
               <span className="block font-semibold text-white">Visit us</span>
-              {fullAddress()}
+              {business.fullAddress}
             </HeroFact>
             <HeroFact icon="globe">
               <span className="block font-semibold text-white">We speak</span>

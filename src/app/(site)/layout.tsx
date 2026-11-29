@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Archivo, Inter } from "next/font/google";
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { PromoBanner } from "@/components/site/PromoBanner";
 import { SampleNotice } from "@/components/site/SampleNotice";
 import { SiteFooter } from "@/components/site/SiteFooter";
@@ -9,7 +9,8 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", display: "swap" });
 
-export default function SiteLayout({ children }: { children: ReactNode }) {
+export default async function SiteLayout({ children }: { children: ReactNode }) {
+  const { isSample } = await getBusiness();
   return (
     <div className={`${inter.variable} ${archivo.variable} font-sans`}>
       <a
@@ -18,7 +19,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       >
         Skip to main content
       </a>
-      {BUSINESS.isSample && <SampleNotice />}
+      {isSample && <SampleNotice />}
       <PromoBanner />
       <SiteHeader />
       <main id="main" tabIndex={-1} className="outline-none">

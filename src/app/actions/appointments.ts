@@ -7,6 +7,7 @@ import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { findBookableSlot, openSlots, type Slot } from "@/lib/appointments";
 import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
 import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { formatBusinessTime, isValidDateISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
@@ -90,9 +91,10 @@ export async function getAvailableSlots(dateISO: string): Promise<ActionResult<S
   if (await recordHitAndCheckLimit("appointment-slots", 60)) return fail(RATE_LIMIT_MESSAGE);
 
   const now = new Date();
-  const candidates = openSlots(parsed.data, now, new Map());
+  const { hours } = await getBusiness();
+  const candidates = openSlots(parsed.data, now, new Map(), hours);
   const booked = await countBookingsByStart(candidates);
-  return ok(openSlots(parsed.data, now, booked).map(toSlotChoice));
+  return ok(openSlots(parsed.data, now, booked, hours).map(toSlotChoice));
 }
 
 type CreateOutcome = { kind: "created" } | { kind: "full" } | { kind: "duplicate" } | { kind: "busy" };
@@ -182,7 +184,7 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   if (!parsed.success) return fromZodError(parsed.error);
   const input = parsed.data;
 
-  const slot = findBookableSlot(input.date, input.time, new Date());
+  const slot = findBookableSlot(input.date, input.time, new Date(), (await getBusiness()).hours);
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." });
 
   const confirmation = ok({ service: input.service, startsAtISO: slot.startsAt.toISOString() }, "Appointment requested.");
@@ -267,7 +269,7 @@ export async function createAppointmentForCustomer(input: {
   if (!parsed.success) return fromZodError(parsed.error);
   const data = parsed.data;
 
-  const slot = findBookableSlot(data.date, data.time, new Date());
+  const slot = findBookableSlot(data.date, data.time, new Date(), (await getBusiness()).hours);
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available." });
 
   const customer = await db.customer.findFirst({ where: { id: data.customerId, deletedAt: null }, select: { id: true } });

@@ -7,7 +7,8 @@ import { formatDollars } from "@/lib/money";
 import { Container } from "@/components/site/Container";
 import { Icon } from "@/components/site/Icon";
 import { PageBanner } from "@/components/site/PageBanner";
-import { CARRIER_NAMES, NOTARY_FEE_DOLLARS, TAX_GROUPS } from "@/components/site/service-catalog";
+import { CARRIER_NAMES, NOTARY_FEE_DOLLARS, taxGroups } from "@/components/site/service-catalog";
+import { getBusiness } from "@/lib/business-settings";
 import { ServiceBlock } from "@/components/site/ServiceBlock";
 
 export const metadata: Metadata = {
@@ -21,14 +22,15 @@ function NoticeBox({ children }: { children: ReactNode }) {
   return <div className="space-y-2 rounded-xl border-l-4 border-kraft bg-kraft-light p-4 text-sm text-ink">{children}</div>;
 }
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const { prices } = await getBusiness();
   return (
     <>
       <PageBanner eyebrow="Services" title="Everything at one counter" description="Taxes, bookkeeping, packages, notary, money transfer and printing, with help in English, Español and Français." />
 
       <ServiceBlock id="tax" icon="file" title="Tax preparation and bookkeeping">
         <div className="grid gap-5 sm:grid-cols-2">
-          {TAX_GROUPS.map((group) => (
+          {taxGroups(prices).map((group) => (
             <div key={group.id} id={group.id} className="rounded-xl border border-line bg-white p-5">
               <h3 className="font-display text-lg font-extrabold text-navy">{group.title}</h3>
               <p className="mt-1">{group.summary}</p>

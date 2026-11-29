@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { BrandMark } from "./BrandMark";
 import { BusinessHours } from "./BusinessHours";
 import { Container } from "./Container";
-import { emailHref, phoneHref, whatsappHref } from "./contact-links";
+import { contactLinks } from "./contact-links";
 import { FOOTER_LINKS } from "./nav-items";
 
 const linkClass = "inline-flex min-h-11 items-center text-on-navy underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal-light";
@@ -26,9 +27,9 @@ function LinkColumn({ title, links }: { title: string; links: ReadonlyArray<{ hr
   );
 }
 
-function Disclaimers() {
+function Disclaimers({ isSample }: { isSample: boolean }) {
   const notices: ReadonlyArray<{ id: string; text: string; lang?: "es" }> = [
-    ...(BUSINESS.isSample ? [{ id: "sample", text: DISCLAIMERS.sample }] : []),
+    ...(isSample ? [{ id: "sample", text: DISCLAIMERS.sample }] : []),
     { id: "tax", text: DISCLAIMERS.tax },
     { id: "itin", text: DISCLAIMERS.itin },
     { id: "immigration", text: DISCLAIMERS.immigration },
@@ -49,7 +50,9 @@ function Disclaimers() {
   );
 }
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const business = await getBusiness();
+  const { emailHref, phoneHref, whatsappHref } = contactLinks(business);
   return (
     <footer className="bg-navy-dark text-white">
       <div className="airmail-edge" aria-hidden="true" />
@@ -57,13 +60,13 @@ export function SiteFooter() {
         <div>
           <div className="flex items-center gap-3">
             <BrandMark className="size-10 flex-none" />
-            <p className="font-display text-xl font-extrabold leading-tight">{BUSINESS.name}</p>
+            <p className="font-display text-xl font-extrabold leading-tight">{business.name}</p>
           </div>
           <address className="mt-5 space-y-1 not-italic text-on-navy">
-            <p>{fullAddress()}</p>
+            <p>{business.fullAddress}</p>
             <p>
               <a href={phoneHref} className={linkClass}>
-                {BUSINESS.phoneDisplay}
+                {business.phone}
               </a>
             </p>
             <p>
@@ -73,7 +76,7 @@ export function SiteFooter() {
             </p>
             <p>
               <a href={emailHref} className={linkClass}>
-                {BUSINESS.email}
+                {business.email}
               </a>
             </p>
           </address>
@@ -92,9 +95,9 @@ export function SiteFooter() {
       </Container>
       <div className="border-t border-white/15">
         <Container className="space-y-5 py-8">
-          <Disclaimers />
+          <Disclaimers isSample={business.isSample} />
           <p className="text-sm text-on-navy">
-            &copy; {new Date().getFullYear()} {BUSINESS.legalName}. All rights reserved.
+            &copy; {new Date().getFullYear()} {business.legalName}. All rights reserved.
           </p>
         </Container>
       </div>

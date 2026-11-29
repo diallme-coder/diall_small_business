@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Notice } from "@/components/ui";
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { Container } from "./Container";
 import { PageBanner } from "./PageBanner";
 
@@ -16,12 +16,13 @@ export function LegalSection({ title, children }: { title: string; children: Rea
 }
 
 /** Shared shell for privacy and terms: banner, review notice while the site is a sample, readable column. */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+  const business = await getBusiness();
   return (
     <>
       <PageBanner eyebrow="Legal" title={title} description={`Last updated ${UPDATED}.`} />
       <Container className="max-w-3xl space-y-10 py-14 text-lg text-ink-muted sm:py-20 [&_a]:font-semibold [&_a]:text-navy [&_a]:underline [&_a]:underline-offset-4 [&_li]:ml-5 [&_li]:list-disc [&_li]:pl-1 [&_ul]:space-y-2">
-        {BUSINESS.isSample && <Notice tone="warning">Draft text. Have a lawyer review before launch.</Notice>}
+        {business.isSample && <Notice tone="warning">Draft text. Have a lawyer review before launch.</Notice>}
         {children}
       </Container>
     </>

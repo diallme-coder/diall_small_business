@@ -21,7 +21,7 @@ Staff get an admin area for:
 
 **Stack:** Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · PostgreSQL + Prisma 6 · Clerk · Stripe Checkout · Vercel Blob · pdf-lib
 
-> The site ships with **sample** business details and prices. They live in `src/lib/business.ts` (and `isSample: true` shows a banner). Replace them before launch.
+> The site ships with **sample** business details and prices, with a banner saying so. An admin replaces them in **Admin → Business settings** (no code change); defaults live in `src/lib/business-profile.ts`.
 
 ## 1. Prerequisites
 - Node.js 20.9+ and npm
@@ -73,10 +73,11 @@ Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migra
 4. Point the Stripe webhook at the live domain.
 
 ## 5. Things to finish before launch
-- `src/lib/business.ts`:
-  - real name, address, phone, WhatsApp, email and prices
-  - `googleReviewsUrl`
-  - set `isSample: false`
+- **Admin → Business settings** (admins only):
+  - real name, address, phone, WhatsApp, email, hours and prices
+  - Google review link and promotions
+  - untick "Show the sample information notice"
+- `src/lib/business.ts` keeps the fixed facts (compliance switches, languages, booking rules); change those in code with counsel.
 - `src/lib/disclaimers.ts` and `docs/compliance-notes.md`: have counsel review the wording.
 - Money transfer: no provider is named on the site. Confirm your money-transfer partner holds a NY DFS license, and have counsel approve the wording, before you advertise it.
 - Testimonials: add only real ones, with the client's written permission, to `TESTIMONIALS`.

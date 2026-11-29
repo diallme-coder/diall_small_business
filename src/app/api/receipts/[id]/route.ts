@@ -3,6 +3,7 @@ import { loadReceiptForPdf } from "@/lib/billing-db";
 import { contentDispositionName } from "@/lib/file-names";
 import { jsonError } from "@/lib/http";
 import { renderReceiptPdf } from "@/lib/pdf/receipt";
+import { getBusiness } from "@/lib/business-settings";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return jsonError(404, "Receipt not found.");
   }
 
-  const pdf = await renderReceiptPdf(receipt.data);
+  const pdf = await renderReceiptPdf(receipt.data, await getBusiness());
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

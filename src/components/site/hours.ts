@@ -1,4 +1,4 @@
-import { BUSINESS, type HoursRow } from "@/lib/business";
+import type { HoursRow } from "@/lib/business-profile";
 
 /** "19:00" becomes "7:00 PM". */
 function formatClock(time24: string): string {
@@ -14,8 +14,8 @@ export function formatHoursRow(row: HoursRow): { label: string; time: string } {
 }
 
 /** Every row with its times, e.g. "Monday – Saturday: 9:00 AM – 7:00 PM · Sunday: Closed". */
-export function hoursSummary(): string {
-  return BUSINESS.hours.map((row) => {
+export function hoursSummary(hours: readonly HoursRow[]): string {
+  return hours.map((row) => {
     const { label, time } = formatHoursRow(row);
     return `${label}: ${time}`;
   }).join(" · ");

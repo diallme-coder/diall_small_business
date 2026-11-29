@@ -1,6 +1,8 @@
 import { BookingForm } from "@/components/booking/BookingForm";
 import { ButtonLink, Card } from "@/components/ui";
 import { Section } from "./Section";
+import { hoursSummary } from "./hours";
+import { getBusiness } from "@/lib/business-settings";
 
 const STEPS = [
   { title: "Choose a service", text: "Tax Consultation, Tax Filing or Business Tax Services." },
@@ -8,7 +10,8 @@ const STEPS = [
   { title: "We confirm", text: "Our office confirms your appointment with you." },
 ] as const;
 
-export function BookingSection() {
+export async function BookingSection() {
+  const business = await getBusiness();
   return (
     <Section id="booking" eyebrow="Appointments" title="Book your tax appointment" intro="Reserve a time with a preparer. No Social Security or bank numbers needed to book.">
       <div className="grid items-start gap-8 lg:grid-cols-[0.8fr_1.2fr]">
@@ -31,7 +34,7 @@ export function BookingSection() {
           </ButtonLink>
         </div>
         <Card className="p-5 sm:p-6">
-          <BookingForm />
+          <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} />
         </Card>
       </div>
     </Section>

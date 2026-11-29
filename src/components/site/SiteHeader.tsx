@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Show, UserButton } from "@clerk/nextjs";
 import { ButtonLink } from "@/components/ui";
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { AuthLinks } from "./AuthLinks";
 import { BrandMark } from "./BrandMark";
 import { Container } from "./Container";
@@ -11,13 +11,14 @@ import { NavLinks } from "./NavLinks";
 
 const focusRing = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const business = await getBusiness();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center gap-2">
         <Link href="/" className={`-ml-1 flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-1 ${focusRing}`}>
           <BrandMark className="size-9 flex-none" />
-          <span className="font-display text-[15px] font-extrabold leading-tight tracking-tight text-navy sm:text-lg">{BUSINESS.name}</span>
+          <span className="font-display text-[15px] font-extrabold leading-tight tracking-tight text-navy sm:text-lg">{business.name}</span>
         </Link>
 
         <nav aria-label="Primary" className="ml-4 hidden lg:block">
@@ -25,13 +26,13 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <a href={`tel:${BUSINESS.phoneE164}`} className={`hidden min-h-11 items-center gap-2 rounded-lg px-2 font-semibold text-navy hover:bg-navy-50 xl:inline-flex ${focusRing}`}>
+          <a href={`tel:${business.phoneE164}`} className={`hidden min-h-11 items-center gap-2 rounded-lg px-2 font-semibold text-navy hover:bg-navy-50 xl:inline-flex ${focusRing}`}>
             <Icon name="phone" />
-            {BUSINESS.phoneDisplay}
+            {business.phone}
           </a>
-          <a href={`tel:${BUSINESS.phoneE164}`} className={`grid size-11 place-items-center rounded-lg text-navy hover:bg-navy-50 lg:hidden ${focusRing}`}>
+          <a href={`tel:${business.phoneE164}`} className={`grid size-11 place-items-center rounded-lg text-navy hover:bg-navy-50 lg:hidden ${focusRing}`}>
             <Icon name="phone" className="size-6" />
-            <span className="sr-only">Call {BUSINESS.phoneDisplay}</span>
+            <span className="sr-only">Call {business.phone}</span>
           </a>
           <div className="hidden items-center gap-1 lg:flex">
             <AuthLinks />

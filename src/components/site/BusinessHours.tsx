@@ -1,11 +1,12 @@
-import { BUSINESS } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { formatHoursRow } from "./hours";
 
-export function BusinessHours({ tone = "light" }: { tone?: "light" | "dark" }) {
+export async function BusinessHours({ tone = "light" }: { tone?: "light" | "dark" }) {
+  const { hours } = await getBusiness();
   const dark = tone === "dark";
   return (
     <dl className="space-y-2 text-base">
-      {BUSINESS.hours.map((row) => {
+      {hours.map((row) => {
         const { label, time } = formatHoursRow(row);
         return (
           <div key={label} className={`flex flex-wrap justify-between gap-x-6 gap-y-0.5 border-b pb-2 last:border-b-0 ${dark ? "border-white/15" : "border-line"}`}>

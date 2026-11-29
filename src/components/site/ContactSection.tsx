@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { ContactForm } from "@/components/contact/ContactForm";
 import { Card } from "@/components/ui";
-import { BUSINESS, fullAddress } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { BusinessHours } from "./BusinessHours";
-import { directionsHref, emailHref, phoneHref, whatsappHref } from "./contact-links";
+import { contactLinks } from "./contact-links";
 import { Icon, type IconName } from "./Icon";
 import { MapEmbed } from "./MapEmbed";
 import { Section } from "./Section";
@@ -24,7 +24,9 @@ function ContactRow({ icon, label, children }: { icon: IconName; label: string; 
   );
 }
 
-export function ContactSection() {
+export async function ContactSection() {
+  const business = await getBusiness();
+  const { directionsHref, emailHref, phoneHref, whatsappHref } = contactLinks(business);
   return (
     <Section id="contact" eyebrow="Contact" title="Visit, call or write to us" intro="Walk in, call, message us on WhatsApp or send a note. We answer in English, Español and Français." tone="mist">
       <div className="grid items-start gap-6 lg:grid-cols-2">
@@ -32,14 +34,14 @@ export function ContactSection() {
           <Card className="p-5 sm:p-6">
             <dl className="space-y-5">
               <ContactRow icon="pin" label="Address">
-                {fullAddress()}
+                {business.fullAddress}
                 <a href={directionsHref} target="_blank" rel="noopener noreferrer" className={`${linkClass} block text-base`}>
                   Get directions<span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </ContactRow>
               <ContactRow icon="phone" label="Phone">
                 <a href={phoneHref} className={linkClass}>
-                  {BUSINESS.phoneDisplay}
+                  {business.phone}
                 </a>
               </ContactRow>
               <ContactRow icon="chat" label="WhatsApp">
@@ -49,7 +51,7 @@ export function ContactSection() {
               </ContactRow>
               <ContactRow icon="mail" label="Email">
                 <a href={emailHref} className={`${linkClass} break-all`}>
-                  {BUSINESS.email}
+                  {business.email}
                 </a>
               </ContactRow>
             </dl>

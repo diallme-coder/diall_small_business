@@ -6,14 +6,15 @@ import { bookAppointment, type BookingConfirmation } from "@/app/actions/appoint
 import { Button, ButtonLink, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionNotice, fieldError, useActionRunner } from "@/components/forms/action-runner";
 import { Honeypot } from "@/components/forms/Honeypot";
-import { hoursSummary } from "@/components/site/hours";
 import { bookingWindow } from "@/lib/appointments";
 import { BUSINESS } from "@/lib/business";
 import { formatBusinessDateTime } from "@/lib/business-time";
 import { APPOINTMENT_SERVICE } from "@/lib/status-display";
 import { useAvailableSlots } from "./useAvailableSlots";
 
-export function BookingForm() {
+type BookingFormProps = { hoursText: string; phone: string; phoneE164: string };
+
+export function BookingForm({ hoursText, phone, phoneE164 }: BookingFormProps) {
   const [bookable] = useState(() => bookingWindow(new Date()));
   const [date, setDate] = useState("");
   const { pending, result, run } = useActionRunner(bookAppointment);
@@ -65,7 +66,7 @@ export function BookingForm() {
       </Field>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field id="date" label="Appointment Date" required error={errorOf("date")} hint={`${hoursSummary()}. Up to 60 days ahead.`}>
+        <Field id="date" label="Appointment Date" required error={errorOf("date")} hint={`${hoursText}. Up to 60 days ahead.`}>
           <Input
             {...fieldProps("date")}
             required
@@ -128,7 +129,7 @@ function Confirmation({ confirmation }: { confirmation: BookingConfirmation }) {
       </p>
       <p className="text-ink-muted">
         We will call you to confirm. Until then, your time is held but not final. Need to change it? Call{" "}
-        <a className="font-semibold text-navy underline" href={`tel:${BUSINESS.phoneE164}`}>{BUSINESS.phoneDisplay}</a>.
+        <a className="font-semibold text-navy underline" href={`tel:${phoneE164}`}>{phone}</a>.
       </p>
       <p>
         <Link href="/faq#bring" className="font-semibold text-navy underline">What to bring to your appointment</Link>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection } from "@/components/site/LegalPage";
-import { BUSINESS, NYC_TAX_BILL_OF_RIGHTS_URL, fullAddress } from "@/lib/business";
+import { NYC_TAX_BILL_OF_RIGHTS_URL } from "@/lib/business";
+import { getBusiness } from "@/lib/business-settings";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 
 export const metadata: Metadata = { title: "Terms of service" };
@@ -9,15 +10,15 @@ export const metadata: Metadata = { title: "Terms of service" };
 // Consumer-facing terms for a New York City storefront. No arbitration clause or liability
 // waiver beyond what New York law allows — see docs/legal-review.md for the attorney checklist.
 
-const mail = <a href={`mailto:${BUSINESS.email}`}>{BUSINESS.email}</a>;
-const phone = <a href={`tel:${BUSINESS.phoneE164}`}>{BUSINESS.phoneDisplay}</a>;
-
-export default function TermsPage() {
+export default async function TermsPage() {
+  const business = await getBusiness();
+  const mail = <a href={`mailto:${business.email}`}>{business.email}</a>;
+  const phone = <a href={`tel:${business.phoneE164}`}>{business.phone}</a>;
   return (
     <LegalPage title="Terms of service">
       <LegalSection title="About these terms">
         <p>
-          These terms apply when you use this website or our online account. They are an agreement between you and {BUSINESS.legalName}, {fullAddress()}. Our <Link href="/privacy">privacy policy</Link> explains how we handle your information. You must be 18 or older to create an account.
+          These terms apply when you use this website or our online account. They are an agreement between you and {business.legalName}, {business.fullAddress}. Our <Link href="/privacy">privacy policy</Link> explains how we handle your information. You must be 18 or older to create an account.
         </p>
         <p>Services you buy in our office may also come with a written engagement letter or fee estimate. If that document conflicts with these terms, the signed document controls.</p>
       </LegalSection>
@@ -90,7 +91,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="Changes and contact">
-        <p>We may update these terms and will change the date at the top when we do. Questions or complaints: {mail} or {phone}, or visit us at {fullAddress()}.</p>
+        <p>We may update these terms and will change the date at the top when we do. Questions or complaints: {mail} or {phone}, or visit us at {business.fullAddress}.</p>
       </LegalSection>
     </LegalPage>
   );

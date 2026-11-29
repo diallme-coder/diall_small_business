@@ -1,54 +1,26 @@
-import { PRICES } from "@/lib/business";
+import { PRICE_FIELDS, PRICE_GROUP_TITLES, type BusinessPrices } from "@/lib/business-profile";
 import type { IconName } from "./Icon";
 
 export type CatalogLine = { label: string; amount: number };
 export type CatalogGroup = { id: "individual" | "business" | "itin" | "bookkeeping"; title: string; summary: string; icon: IconName; lines: ReadonlyArray<CatalogLine> };
 
-export const TAX_GROUPS: ReadonlyArray<CatalogGroup> = [
-  {
-    id: "individual",
-    title: "Individual Tax Filing",
-    summary: "Federal and New York State returns for individuals and families, checked line by line.",
-    icon: "file",
-    lines: [
-      { label: "W-2 Filing", amount: PRICES.individual.w2 },
-      { label: "1099 Filing", amount: PRICES.individual.form1099 },
-      { label: "Tax Refund Assistance", amount: PRICES.individual.refundAssistance },
-      { label: "E-file Services", amount: PRICES.individual.efile },
-    ],
-  },
-  {
-    id: "business",
-    title: "Business Tax Filing",
-    summary: "Returns for sole proprietors, LLCs and small corporations.",
-    icon: "building",
-    lines: [
-      { label: "LLC Returns", amount: PRICES.business.llc },
-      { label: "Sole Proprietor Taxes", amount: PRICES.business.soleProprietor },
-      { label: "Corporate Returns", amount: PRICES.business.corporate },
-    ],
-  },
-  {
-    id: "itin",
-    title: "ITIN Services",
-    summary: "Help completing IRS Form W-7 and gathering the right identity documents.",
-    icon: "idcard",
-    lines: [
-      { label: "ITIN Application", amount: PRICES.itin.application },
-      { label: "ITIN Renewal", amount: PRICES.itin.renewal },
-    ],
-  },
-  {
-    id: "bookkeeping",
-    title: "Bookkeeping",
-    summary: "Monthly records, categorized expenses and clean reports for your business.",
-    icon: "book",
-    lines: [
-      { label: "Monthly Bookkeeping", amount: PRICES.bookkeeping.monthly },
-      { label: "Financial Reports", amount: PRICES.bookkeeping.reports },
-    ],
-  },
+const GROUP_INFO: ReadonlyArray<Omit<CatalogGroup, "lines">> = [
+  { id: "individual", title: PRICE_GROUP_TITLES.individual, summary: "Federal and New York State returns for individuals and families, checked line by line.", icon: "file" },
+  { id: "business", title: PRICE_GROUP_TITLES.business, summary: "Returns for sole proprietors, LLCs and small corporations.", icon: "building" },
+  { id: "itin", title: PRICE_GROUP_TITLES.itin, summary: "Help completing IRS Form W-7 and gathering the right identity documents.", icon: "idcard" },
+  { id: "bookkeeping", title: PRICE_GROUP_TITLES.bookkeeping, summary: "Monthly records, categorized expenses and clean reports for your business.", icon: "book" },
 ];
+
+/** The tax service groups with the saved "starting at" prices. */
+export function taxGroups(prices: BusinessPrices): ReadonlyArray<CatalogGroup> {
+  return GROUP_INFO.map((info) => ({
+    ...info,
+    lines: PRICE_FIELDS.filter((f) => f.group === info.id).map((f) => ({
+      label: f.label,
+      amount: (prices[f.group] as Record<string, number>)[f.key] ?? 0,
+    })),
+  }));
+}
 
 export const CARRIER_NAMES = ["FedEx", "UPS", "USPS", "DHL"] as const;
 

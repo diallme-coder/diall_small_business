@@ -1,5 +1,6 @@
 import { BUSINESS } from "@/lib/business";
 import { DISCLAIMERS } from "@/lib/disclaimers";
+import type { Business } from "@/lib/business-profile";
 import { hoursSummary } from "./hours";
 
 export type FaqParagraph = { text: string; lang?: "es" };
@@ -15,7 +16,7 @@ export const FAQ_TOPICS: ReadonlyArray<{ id: FaqTopic; title: string }> = [
 
 const p = (text: string): FaqParagraph => ({ text });
 
-export const FAQ_ITEMS: ReadonlyArray<FaqItem> = [
+const STATIC_FAQ_ITEMS: ReadonlyArray<FaqItem> = [
   {
     id: "book",
     topic: "taxes",
@@ -103,10 +104,17 @@ export const FAQ_ITEMS: ReadonlyArray<FaqItem> = [
     question: "Do you offer money transfers?",
     answer: [p(DISCLAIMERS.money)],
   },
-  {
-    id: "hours",
-    topic: "office",
-    question: "What are your hours and which languages do you speak?",
-    answer: [p(`${hoursSummary()}.`), p(`We serve clients in ${BUSINESS.languages.join(", ")}.`)],
-  },
 ];
+
+/** All FAQ items; the hours answer uses the saved business hours. */
+export function faqItems(business: Business): ReadonlyArray<FaqItem> {
+  return [
+    ...STATIC_FAQ_ITEMS,
+    {
+      id: "hours",
+      topic: "office",
+      question: "What are your hours and which languages do you speak?",
+      answer: [p(`${hoursSummary(business.hours)}.`), p(`We serve clients in ${BUSINESS.languages.join(", ")}.`)],
+    },
+  ];
+}

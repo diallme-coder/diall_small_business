@@ -8,16 +8,15 @@ import { ActionNotice, fieldError, objectFromForm, useActionRunner } from "@/com
 import { carrierName, CARRIERS } from "@/lib/carriers";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatCents } from "@/lib/money";
-import { BUSINESS } from "@/lib/business";
 import { COUNTRIES, estimateShipping, formatDays, type CarrierPreference } from "@/lib/shipping-estimate";
 
 const PACKAGE_FIELDS = ["fromZip", "destCountry", "destPostalCode", "weightLb", "lengthIn", "widthIn", "heightIn"];
 
 const SORTED_COUNTRIES = [...COUNTRIES.slice(0, 1), ...COUNTRIES.slice(1).sort((a, b) => a.name.localeCompare(b.name))];
 
-export function QuoteCalculator() {
+export function QuoteCalculator({ defaultFromZip }: { defaultFromZip: string }) {
   const id = useId();
-  const [fromZip, setFromZip] = useState<string>(BUSINESS.address.zip);
+  const [fromZip, setFromZip] = useState<string>(defaultFromZip);
   const [destCountry, setDestCountry] = useState("US");
   const [destPostalCode, setDestPostalCode] = useState("");
   const [weightLb, setWeightLb] = useState("");
