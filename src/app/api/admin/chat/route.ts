@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     take: 100,
     include: {
       user: { select: { email: true, customer: { select: { id: true, firstName: true, lastName: true } } } },
-      messages: { where: VISIBLE_MESSAGE, orderBy: { createdAt: "desc" }, take: 1 },
+      messages: { where: { ...VISIBLE_MESSAGE, sender: { not: "SYSTEM" } }, orderBy: { createdAt: "desc" }, take: 1 },
     },
   });
   const openCount = status === "OPEN" ? conversations.length : await db.chatConversation.count({ where: { status: "OPEN" } });

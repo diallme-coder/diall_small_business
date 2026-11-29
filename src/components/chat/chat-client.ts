@@ -23,7 +23,7 @@ export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): 
   return [...byId.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }
 
-/** Runs `tick` every `ms`, right away when the tab becomes visible again, and not while it is hidden. */
+/** Runs `tick` now, then every `ms` while the tab is visible, and right away when it becomes visible again. */
 export function usePolling(tick: () => Promise<void> | void, ms: number | null) {
   const saved = useRef(tick);
   saved.current = tick;
@@ -31,9 +31,12 @@ export function usePolling(tick: () => Promise<void> | void, ms: number | null) 
     if (ms === null) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
+    let first = true;
     const run = async () => {
       if (stopped) return;
-      if (document.visibilityState === "visible") await saved.current();
+      // The first load always runs; later ones wait while the tab is in the background.
+      if (first || document.visibilityState === "visible") await saved.current();
+      first = false;
       if (!stopped) timer = setTimeout(run, ms);
     };
     const onVisible = () => {
