@@ -76,13 +76,17 @@ export async function readFormFields(bytes: Uint8Array): Promise<{ fields: FormF
 }
 
 /** Characters the standard font cannot draw become their plain letter ("ł" → "l") or "?". Line breaks stay. */
+/** Letters that do not split into a base letter plus accent, so normalising alone cannot simplify them. */
+const PLAIN_LETTER: Record<string, string> = { "Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "Ħ": "H", "ħ": "h", "ı": "i", "Ŋ": "N", "ŋ": "n", "Ɓ": "B", "ɓ": "b", "Ɗ": "D", "ɗ": "d", "Ƙ": "K", "ƙ": "k", "Ƴ": "Y", "ƴ": "y" };
+
 function drawable(text: string, font: PDFFont): string {
   const supported = new Set(font.getCharacterSet());
+  const ok = (s: string) => s.length === 1 && supported.has(s.codePointAt(0) ?? 0);
   return [...text]
     .map((ch) => {
-      if (ch === "\n" || supported.has(ch.codePointAt(0) ?? 0)) return ch;
-      const plain = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
-      return plain.length === 1 && supported.has(plain.codePointAt(0) ?? 0) ? plain : "?";
+      if (ch === "\n" || ok(ch)) return ch;
+      const plain = PLAIN_LETTER[ch] ?? ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      return ok(plain) ? plain : "?";
     })
     .join("");
 }
