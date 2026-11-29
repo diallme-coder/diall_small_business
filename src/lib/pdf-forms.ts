@@ -1,0 +1,131 @@
+// Reading and filling the fillable fields of a PDF (AcroForm) with pdf-lib. No storage here, so it is
+// unit tested with PDFs made in the test itself.
+import {
+  PDFCheckBox,
+  PDFDocument,
+  PDFDropdown,
+  PDFOptionList,
+  PDFRadioGroup,
+  PDFTextField,
+  StandardFonts,
+  type PDFField,
+  type PDFFont,
+} from "pdf-lib";
+import { guessSource, labelFromFieldName, type FieldKind, type FormField, type FormValues } from "./form-fields";
+
+export class PdfFormError extends Error {}
+
+async function load(bytes: Uint8Array): Promise<PDFDocument> {
+  let pdf: PDFDocument;
+  try {
+    pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+  } catch {
+    throw new PdfFormError("This file could not be read as a PDF.");
+  }
+  if (pdf.isEncrypted) throw new PdfFormError("This PDF is password-protected or locked, so it cannot be filled in here. Use an unlocked copy.");
+  return pdf;
+}
+
+function kindOf(field: PDFField): FieldKind | null {
+  if (field instanceof PDFTextField) return "text";
+  if (field instanceof PDFCheckBox) return "checkbox";
+  if (field instanceof PDFDropdown || field instanceof PDFOptionList) return "dropdown";
+  if (field instanceof PDFRadioGroup) return "radio";
+  return null; // buttons and signature fields are not filled here
+}
+
+/** The page (1-based) a field's first widget sits on, when the PDF says. */
+function pageOf(pdf: PDFDocument, field: PDFField): number | null {
+  try {
+    const ref = field.acroField.getWidgets()[0]?.P();
+    if (!ref) return null;
+    const index = pdf.getPages().findIndex((p) => p.ref === ref || p.ref.toString() === ref.toString());
+    return index >= 0 ? index + 1 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The fillable fields of a PDF, with first-guess labels and prefill sources. */
+export async function readFormFields(bytes: Uint8Array): Promise<{ fields: FormField[]; pageCount: number }> {
+  const pdf = await load(bytes);
+  const form = pdf.getForm();
+  const fields: FormField[] = [];
+  for (const field of form.getFields()) {
+    const kind = kindOf(field);
+    if (!kind) continue;
+    const name = field.getName();
+    const options =
+      field instanceof PDFDropdown || field instanceof PDFOptionList || field instanceof PDFRadioGroup ? field.getOptions().map(String).slice(0, 200) : [];
+    fields.push({
+      name,
+      kind,
+      label: labelFromFieldName(name),
+      options,
+      multiline: field instanceof PDFTextField ? field.isMultiline() : false,
+      maxLength: field instanceof PDFTextField ? (field.getMaxLength() ?? null) : null,
+      page: pageOf(pdf, field),
+      source: guessSource(name, kind),
+      defaultValue: "",
+      hidden: field.isReadOnly(),
+    });
+  }
+  // Reading order: by page, keeping the PDF's own order within a page.
+  fields.sort((a, b) => (a.page ?? 9999) - (b.page ?? 9999));
+  return { fields: fields.slice(0, 500), pageCount: pdf.getPageCount() };
+}
+
+/** Characters the standard font cannot draw become their plain letter ("ł" → "l") or "?". Line breaks stay. */
+function drawable(text: string, font: PDFFont): string {
+  const supported = new Set(font.getCharacterSet());
+  return [...text]
+    .map((ch) => {
+      if (ch === "\n" || supported.has(ch.codePointAt(0) ?? 0)) return ch;
+      const plain = ch.normalize("NFD").replace(/[̀-ͯ]/g, "");
+      return plain.length === 1 && supported.has(plain.codePointAt(0) ?? 0) ? plain : "?";
+    })
+    .join("");
+}
+
+/** A copy of the PDF with the values written into its fields. The fields stay editable. */
+export async function fillPdf(bytes: Uint8Array, fields: ReadonlyArray<FormField>, values: FormValues): Promise<Uint8Array> {
+  const pdf = await load(bytes);
+  const form = pdf.getForm();
+  // Some government PDFs carry a second, XFA copy of the form that viewers would show instead.
+  try {
+    form.deleteXFA();
+  } catch {
+    // no XFA
+  }
+  const font = await pdf.embedFont(StandardFonts.Helvetica);
+
+  for (const f of fields) {
+    let field: PDFField;
+    try {
+      field = form.getField(f.name);
+    } catch {
+      continue; // the template changed; skip fields it no longer has
+    }
+    const value = values[f.name];
+    try {
+      if (field instanceof PDFTextField) {
+        const text = drawable(typeof value === "string" ? value : "", font);
+        const max = field.getMaxLength();
+        field.setText(text ? (max ? text.slice(0, max) : text) : undefined);
+      } else if (field instanceof PDFCheckBox) {
+        if (value === true) field.check();
+        else field.uncheck();
+      } else if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
+        if (typeof value === "string" && value && field.getOptions().includes(value)) field.select(value);
+        else field.clear();
+      } else if (field instanceof PDFRadioGroup) {
+        if (typeof value === "string" && value && field.getOptions().includes(value)) field.select(value);
+        else field.clear();
+      }
+    } catch (error) {
+      throw new PdfFormError(`Could not fill the field "${f.label}": ${error instanceof Error ? error.message : "unknown error"}.`);
+    }
+  }
+  form.updateFieldAppearances(font);
+  return pdf.save();
+}

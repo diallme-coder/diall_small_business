@@ -89,3 +89,9 @@ View appointments · View invoices · Download receipts · Upload documents · C
 ### Activity history (added 2026-11-29)
 - Every sign-in ("access"), change ("input": bookings, edits, uploads, status changes, payments, chat messages, role changes, settings) and download or record opened ("output": documents, receipts, labels, chat files, customer records, CSV exports) is recorded with who (email and role at the time), when, what, the record it concerns and the IP address. Contents of documents, messages, passwords and SSN/card numbers are never recorded; customer edits record which fields changed, not the values.
 - Admin → Activity history (admins only): filter by person, role, type, area, dates and words; link to the record; CSV download (itself recorded). Users & roles links to each person's history. Records older than 2 years are removed. Code: `src/lib/activity.ts`.
+
+### Workplace: PDF forms (added 2026-11-29)
+- Admin → Workplace (staff and admins). Admins add fillable PDFs as templates; the fields are read automatically, given readable labels, and matched to a prefill source (customer name, email, phone, address, business details, staff email, today's date) with optional default answers and hidden fields.
+- Option 1: staff pick a form and a customer; the predefined information is filled in; they complete the rest and save. The server fills the PDF (fields stay editable) and stores it privately.
+- Option 2: open a saved form, change any information, and save a new version. Every version's PDF is kept and can be opened; a save that started from an older version is refused. Admins can delete saved forms. All actions are in the activity history.
+- Limits: the PDF must have form fields (AcroForm); password-locked PDFs are refused; text uses the PDF's standard font (characters it cannot draw become plain letters or "?").

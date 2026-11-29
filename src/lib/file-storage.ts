@@ -1,5 +1,5 @@
 import "server-only";
-import { BlobNotFoundError, del, get, head, issueSignedToken, presignUrl } from "@vercel/blob";
+import { BlobNotFoundError, del, get, head, issueSignedToken, presignUrl, put } from "@vercel/blob";
 import type { AllowedUploadType } from "./upload-rules";
 import type { ImageType } from "./image-rules";
 
@@ -70,4 +70,35 @@ export async function openObject(key: string): Promise<ReadableStream<Uint8Array
 
 export async function deleteObject(key: string): Promise<void> {
   await del(key);
+}
+
+/** The whole file as bytes (for files the server works on, such as PDF form templates), or null. */
+export async function readObjectBytes(key: string, maxBytes = 25 * 1024 * 1024): Promise<Uint8Array | null> {
+  const result = await get(key, { access: "private", useCache: false }).catch(() => null);
+  if (!result || result.statusCode !== 200 || !result.stream) return null;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = result.stream.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+
+/** Saves a file the server made (a filled PDF) under a new key. Never overwrites. */
+export async function putObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+  await put(key, Buffer.from(bytes), { access: "private", contentType, addRandomSuffix: false, allowOverwrite: false });
 }

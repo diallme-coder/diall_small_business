@@ -20,6 +20,7 @@ export const ACTIVITY_AREAS = {
   tax: "Tax returns",
   users: "Users & roles",
   activity: "Activity history",
+  workplace: "Workplace forms",
 } as const;
 export type ActivityArea = keyof typeof ACTIVITY_AREAS;
 
@@ -68,6 +69,10 @@ export function targetHref(type: string | null, id: string | null): string | nul
       return "/admin/appointments";
     case "settings":
       return "/admin/settings";
+    case "form":
+      return `/admin/workplace/forms/${id}`;
+    case "template":
+      return `/admin/workplace/templates/${id}`;
     default:
       return null;
   }
