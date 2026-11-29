@@ -30,7 +30,7 @@ test("office open follows the saved hours in New York time", () => {
 });
 
 test("polled messages merge without duplicates, in time order", () => {
-  const m = (id: string, at: string): ChatMessage => ({ id, sender: "USER", body: id, file: null, createdAt: at });
+  const m = (id: string, at: string): ChatMessage => ({ id, sender: "USER", body: id, file: null, options: [], createdAt: at });
   const merged = mergeMessages([m("a", "2026-01-01T10:00:00.000Z"), m("b", "2026-01-01T10:01:00.000Z")], [m("b", "2026-01-01T10:01:00.000Z"), m("c", "2026-01-01T10:00:30.000Z")]);
   assert.deepEqual(merged.map((x) => x.id), ["a", "c", "b"]);
 });

@@ -5,7 +5,7 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Badge, Button, Select } from "@/components/ui";
 import { CHAT_POLL_OPEN_MS, chatMessageProblem, MAX_CHAT_MESSAGE, UPLOAD_WINDOWS, uploadsAllowed } from "@/lib/chat-rules";
 import { ChatMessages } from "./ChatMessages";
-import { mergeMessages, postJson, requestJson, useChatFileUpload, usePolling, type ChatMessage } from "./chat-client";
+import { mergeMessages, postJson, requestJson, useChatFileUpload, usePolling, type ChatMessage, type ChatMode } from "./chat-client";
 
 type Summary = {
   id: string;
@@ -13,14 +13,27 @@ type Summary = {
   email: string;
   customerId: string | null;
   status: "OPEN" | "CLOSED";
+  mode: ChatMode;
+  waitingSince: string | null;
   unread: boolean;
   uploadsAllowedUntil: string | null;
   lastAt: string;
   preview: string;
 };
-type Detail = { id: string; status: "OPEN" | "CLOSED"; uploadsAllowedUntil: string | null; email: string; name: string; phone: string | null; customerId: string | null };
+type Detail = { id: string; status: "OPEN" | "CLOSED"; mode: ChatMode; joinedByMe: boolean; uploadsAllowedUntil: string | null; email: string; name: string; phone: string | null; customerId: string | null };
 
 const when = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function minutesAgo(iso: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  return minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+const MODE_BADGE: Record<ChatMode, { label: string; tone: "warning" | "info" | "neutral" }> = {
+  WAITING: { label: "Waiting for staff", tone: "warning" },
+  BOT: { label: "With assistant", tone: "neutral" },
+  STAFF: { label: "Staff joined", tone: "info" },
+};
 
 function Conversation({ id, onChanged }: { id: string; onChanged: () => void }) {
   const [detail, setDetail] = useState<Detail | null>(null);
@@ -99,9 +112,20 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => void }) 
             </p>
           </div>
           {open ? (
-            <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => act({ action: "close" })}>
-              Close chat
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {detail.mode !== "STAFF" ? (
+                <Button type="button" size="sm" disabled={busy} onClick={() => act({ action: "join" })}>
+                  Join conversation
+                </Button>
+              ) : (
+                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => act({ action: "handBack" })}>
+                  Hand back to assistant
+                </Button>
+              )}
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => act({ action: "close" })}>
+                Close chat
+              </Button>
+            </div>
           ) : (
             <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => act({ action: "reopen" })}>
               Reopen chat
@@ -137,10 +161,24 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => void }) 
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-mist p-4">
-        <ChatMessages messages={messages} mine="STAFF" labels={{ USER: detail.name, STAFF: "Staff" }} />
+        <ChatMessages messages={messages} mine="STAFF" labels={{ USER: detail.name, STAFF: "Staff", BOT: "Assistant" }} />
       </div>
 
-      {open ? (
+      {open && detail.mode !== "STAFF" ? (
+        <div className="space-y-2 border-t border-line bg-white p-3">
+          {error && (
+            <p role="alert" className="text-sm font-medium text-red-700">
+              {error}
+            </p>
+          )}
+          <p className="text-sm text-ink">
+            {detail.mode === "WAITING" ? "This person asked for a team member. The assistant is holding the chat until you join." : "The assistant is answering this chat. Join to reply yourself."}
+          </p>
+          <Button type="button" disabled={busy} onClick={() => act({ action: "join" })}>
+            Join conversation
+          </Button>
+        </div>
+      ) : open ? (
         <form onSubmit={send} className="space-y-2 border-t border-line bg-white p-3">
           {(error || uploadError) && (
             <p role="alert" className="text-sm font-medium text-red-700">
@@ -189,15 +227,17 @@ export function StaffChat() {
   const [status, setStatus] = useState<"OPEN" | "CLOSED">("OPEN");
   const [list, setList] = useState<Summary[] | null>(null);
   const [openCount, setOpenCount] = useState(0);
+  const [waitingCount, setWaitingCount] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function refresh() {
-    const result = await requestJson<{ conversations: Summary[]; openCount: number }>(`/api/admin/chat?status=${status}`, { cache: "no-store" });
+    const result = await requestJson<{ conversations: Summary[]; openCount: number; waitingCount: number }>(`/api/admin/chat?status=${status}`, { cache: "no-store" });
     if (!result.ok) return setError(result.error);
     setError(null);
     setList(result.data.conversations);
     setOpenCount(result.data.openCount);
+    setWaitingCount(result.data.waitingCount);
   }
   usePolling(refresh, 5000);
 
@@ -220,9 +260,9 @@ export function StaffChat() {
               {s === "OPEN" ? `Open (${openCount})` : "Closed"}
             </button>
           ))}
-          {status === "OPEN" && unread > 0 && (
+          {status === "OPEN" && (waitingCount > 0 || unread > 0) && (
             <span className="ml-auto self-center">
-              <Badge tone="warning">{unread} new</Badge>
+              <Badge tone="warning">{waitingCount > 0 ? `${waitingCount} waiting` : `${unread} new`}</Badge>
             </span>
           )}
         </div>
@@ -242,6 +282,12 @@ export function StaffChat() {
                   <span className="flex-none text-xs text-ink-muted">{when.format(new Date(c.lastAt))}</span>
                 </span>
                 <span className="mt-0.5 block truncate text-sm text-ink-muted">{c.preview || "No messages yet"}</span>
+                {c.status === "OPEN" && (
+                  <span className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                    <Badge tone={MODE_BADGE[c.mode].tone}>{MODE_BADGE[c.mode].label}</Badge>
+                    {c.waitingSince && <span className="font-semibold text-amber-800">for {minutesAgo(c.waitingSince)}</span>}
+                  </span>
+                )}
                 {uploadsAllowed(c.uploadsAllowedUntil) && <span className="mt-1 inline-block text-xs font-semibold text-green-800">Files allowed</span>}
               </button>
             </li>

@@ -507,6 +507,15 @@ enum ChatSender {
   USER
   STAFF
   SYSTEM
+  BOT
+}
+
+// BOT: the automatic assistant answers. WAITING: the user asked for a person; the assistant keeps
+// helping until a staff member joins. STAFF: a staff member joined; the assistant stays quiet.
+enum ChatMode {
+  BOT
+  WAITING
+  STAFF
 }
 
 // UPLOADING: upload link issued, file not checked yet (hidden from the chat).
@@ -520,6 +529,10 @@ model ChatConversation {
   userId              String
   user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   status              ChatStatus    @default(OPEN)
+  mode                ChatMode      @default(BOT)
+  handoffRequestedAt  DateTime?
+  joinedById          String?
+  joinedAt            DateTime?
   // The user may send files until this time; null means not allowed.
   uploadsAllowedUntil DateTime?
   uploadsAllowedById  String?
@@ -548,6 +561,8 @@ model ChatMessage {
   fileType       String?          @db.VarChar(60)
   fileSize       Int?
   fileStatus     ChatFileStatus?
+  // Quick-reply buttons the assistant offers with this message (topic ids from src/lib/chat-bot.ts).
+  options        String[]         @default([])
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])

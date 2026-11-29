@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { CHAT_POLL_IDLE_MS, CHAT_POLL_OPEN_MS, chatMessageProblem, MAX_CHAT_MESSAGE, uploadsAllowed } from "@/lib/chat-rules";
 import { ACCEPTED_FILES_TEXT } from "@/lib/upload-rules";
 import { ChatMessages } from "./ChatMessages";
-import { mergeMessages, postJson, useChatFileUpload, usePolling, type ChatMessage } from "./chat-client";
+import { mergeMessages, postJson, useChatFileUpload, usePolling, type ChatMessage, type ChatMode } from "./chat-client";
 
 type State =
   | { kind: "loading" }
@@ -15,17 +15,27 @@ type State =
   | {
       kind: "ready";
       officeOpen: boolean;
-      conversation: { id: string; status: "OPEN" | "CLOSED"; uploadsAllowedUntil: string | null } | null;
+      conversation: Conversation | null;
       unread: number;
     };
+
+type Conversation = { id: string; status: "OPEN" | "CLOSED"; mode: ChatMode; uploadsAllowedUntil: string | null };
 
 type ChatResponse = {
   enabled: boolean;
   officeOpen?: boolean;
-  conversation?: { id: string; status: "OPEN" | "CLOSED"; uploadsAllowedUntil: string | null } | null;
+  conversation?: Conversation | null;
   messages?: ChatMessage[];
   unread?: number;
 };
+
+function statusLine(conversation: Conversation | null, officeOpen: boolean): string {
+  if (conversation?.status === "OPEN" && conversation.mode === "STAFF") return "You're chatting with our team.";
+  if (conversation?.status === "OPEN" && conversation.mode === "WAITING") {
+    return officeOpen ? "Waiting for a team member to join. The assistant can help meanwhile." : "We're closed now. A team member will join when we open.";
+  }
+  return officeOpen ? "Our assistant answers right away; our team is in the office." : "Our assistant answers now; our team replies when we open.";
+}
 
 /** The floating "Chat with us" button and panel. Signed-out visitors are asked to sign in. Rendered only while live chat is on. */
 export function ChatWidget() {
@@ -73,17 +83,24 @@ export function ChatWidget() {
     if (open) textarea.current?.focus();
   }, [open]);
 
+  async function post(payload: { body: string } | { option: string }) {
+    setSending(true);
+    setError(null);
+    const result = await postJson<{ message: ChatMessage }>("/api/chat/messages", payload);
+    setSending(false);
+    if (!result.ok) {
+      setError(result.error);
+      return false;
+    }
+    await refresh(true);
+    return true;
+  }
+
   async function send(event?: FormEvent) {
     event?.preventDefault();
     const problem = chatMessageProblem(draft);
     if (problem) return setError(problem);
-    setSending(true);
-    setError(null);
-    const result = await postJson<{ message: ChatMessage }>("/api/chat/messages", { body: draft });
-    setSending(false);
-    if (!result.ok) return setError(result.error);
-    setDraft("");
-    await refresh(true);
+    if (await post({ body: draft })) setDraft("");
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -120,7 +137,7 @@ export function ChatWidget() {
               {ready && (
                 <p className="text-sm text-white/80">
                   <span aria-hidden className={`mr-1.5 inline-block size-2 rounded-full ${ready.officeOpen ? "bg-green-400" : "bg-amber-300"}`} />
-                  {ready.officeOpen ? "We're open and usually reply in a few minutes." : "We're closed now. Leave a message and we'll reply when we open."}
+                  {statusLine(conversation, ready.officeOpen)}
                 </p>
               )}
             </div>
@@ -143,9 +160,15 @@ export function ChatWidget() {
             <>
               <div className="flex-1 overflow-y-auto p-4">
                 {messages.length === 0 ? (
-                  <p className="mt-6 text-center text-ink-muted">Hi! How can we help you today? Ask us about taxes, shipping or anything else.</p>
+                  <p className="mt-6 text-center text-ink-muted">Hi! Type your question. Our assistant answers right away, and can bring in a member of our team.</p>
                 ) : (
-                  <ChatMessages messages={messages} mine="USER" labels={{ USER: "You", STAFF: "Our team" }} />
+                  <ChatMessages
+                    messages={messages}
+                    mine="USER"
+                    labels={{ USER: "You", STAFF: "Our team", BOT: "Assistant" }}
+                    onOption={conversation?.status === "OPEN" && conversation.mode !== "STAFF" ? (topic) => void post({ option: topic }) : undefined}
+                    optionsDisabled={sending}
+                  />
                 )}
                 {conversation?.status === "CLOSED" && <p className="mt-3 text-center text-xs text-ink-muted">This chat has ended. Send a message to start a new one.</p>}
               </div>

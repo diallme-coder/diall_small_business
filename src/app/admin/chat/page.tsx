@@ -12,7 +12,7 @@ export default async function AdminChatPage() {
   await removeAbandonedChatUploads();
   return (
     <div className="space-y-4">
-      <PageHeader title="Live chat" description="Reply to signed-in customers. Customers can send files only after you allow it here, for the time you choose." />
+      <PageHeader title="Live chat" description="The assistant answers first and holds each chat until a team member presses Join. Chats waiting for staff are listed first. Customers can send files only after you allow it." />
       <StaffChat />
     </div>
   );

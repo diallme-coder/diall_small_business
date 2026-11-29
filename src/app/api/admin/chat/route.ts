@@ -24,9 +24,15 @@ export async function GET(request: Request) {
   });
   const openCount = status === "OPEN" ? conversations.length : await db.chatConversation.count({ where: { status: "OPEN" } });
 
+  // People waiting for a person come first, longest wait at the top.
+  const waiting = conversations.filter((c) => c.mode === "WAITING").sort((a, b) => (a.handoffRequestedAt?.getTime() ?? 0) - (b.handoffRequestedAt?.getTime() ?? 0));
+  const ordered = [...waiting, ...conversations.filter((c) => c.mode !== "WAITING")];
+  const waitingCount = status === "OPEN" ? waiting.length : await db.chatConversation.count({ where: { status: "OPEN", mode: "WAITING" } });
+
   return jsonResponse({
     openCount,
-    conversations: conversations.map((c) => {
+    waitingCount,
+    conversations: ordered.map((c) => {
       const last = c.messages[0];
       const name = c.user.customer ? customerDisplayName(c.user.customer) : "";
       return {
@@ -35,6 +41,8 @@ export async function GET(request: Request) {
         email: c.user.email,
         customerId: c.user.customer?.id ?? null,
         status: c.status,
+        mode: c.mode,
+        waitingSince: c.mode === "WAITING" ? (c.handoffRequestedAt ?? c.createdAt).toISOString() : null,
         unread: c.lastUserMessageAt !== null && (c.staffReadAt === null || c.lastUserMessageAt > c.staffReadAt),
         uploadsAllowedUntil: c.uploadsAllowedUntil?.toISOString() ?? null,
         lastAt: (last?.createdAt ?? c.createdAt).toISOString(),

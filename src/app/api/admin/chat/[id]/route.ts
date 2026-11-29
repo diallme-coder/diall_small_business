@@ -7,6 +7,13 @@ import { customerDisplayName } from "@/lib/customers";
 import { jsonError, jsonResponse, readJsonBody } from "@/lib/http";
 
 export const runtime = "nodejs";
+
+/** How staff are introduced to customers: their first name from their own customer record, if any. */
+async function staffIntro(userId: string): Promise<string> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { customer: { select: { firstName: true } } } });
+  const first = user?.customer?.firstName?.trim();
+  return first ? `${first} from our team` : "A member of our team";
+}
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
@@ -35,6 +42,8 @@ export async function GET(request: Request, { params }: Params) {
     conversation: {
       id,
       status: conversation.status,
+      mode: conversation.mode,
+      joinedByMe: conversation.joinedById === staff.id,
       uploadsAllowedUntil: conversation.uploadsAllowedUntil?.toISOString() ?? null,
       email: conversation.user.email,
       name: customer ? customerDisplayName(customer) : conversation.user.email,
@@ -50,6 +59,8 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("allowUploads"), minutes: z.number().refine((m) => UPLOAD_WINDOW_MINUTES.includes(m), "Choose how long.") }),
   z.object({ action: z.literal("stopUploads") }),
   z.object({ action: z.literal("close") }),
+  z.object({ action: z.literal("join") }),
+  z.object({ action: z.literal("handBack") }),
   z.object({ action: z.literal("reopen") }),
 ]);
 
@@ -60,7 +71,7 @@ export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const parsed = actionSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid request.");
-  const conversation = await db.chatConversation.findUnique({ where: { id }, select: { id: true, status: true } });
+  const conversation = await db.chatConversation.findUnique({ where: { id }, select: { id: true, status: true, mode: true } });
   if (!conversation) return jsonError(404, "Chat not found.");
   const input = parsed.data;
   const now = new Date();
@@ -71,14 +82,27 @@ export async function POST(request: Request, { params }: Params) {
     const user = await db.chatConversation.findUnique({ where: { id }, select: { userId: true } });
     const other = user && (await db.chatConversation.findFirst({ where: { userId: user.userId, status: "OPEN" }, select: { id: true } }));
     if (other) return jsonError(409, "This person already has an open chat. Continue there.");
-    await db.chatConversation.update({ where: { id }, data: { status: "OPEN", closedAt: null } });
-    await addSystemMessage(id, "This chat was reopened.");
+    await db.chatConversation.update({ where: { id }, data: { status: "OPEN", closedAt: null, mode: "STAFF", joinedById: staff.id, joinedAt: now } });
+    await addSystemMessage(id, `This chat was reopened. ${await staffIntro(staff.id)} is here.`);
     return jsonResponse({ ok: true });
   }
   if (conversation.status !== "OPEN") return jsonError(409, "This chat is closed. Reopen it first.");
 
   switch (input.action) {
+    case "join": {
+      if (conversation.mode === "STAFF") return jsonResponse({ ok: true });
+      // Only one staff member joins: the update applies only if nobody joined in the meantime.
+      const { count } = await db.chatConversation.updateMany({ where: { id, mode: { not: "STAFF" } }, data: { mode: "STAFF", joinedById: staff.id, joinedAt: now } });
+      if (count === 0) return jsonError(409, "Another team member just joined this chat.");
+      await addSystemMessage(id, `${await staffIntro(staff.id)} joined the chat.`);
+      return jsonResponse({ ok: true });
+    }
+    case "handBack":
+      await db.chatConversation.update({ where: { id }, data: { mode: "BOT", joinedById: null, joinedAt: null, handoffRequestedAt: null } });
+      await addSystemMessage(id, "Our team member left the chat. The assistant is back; tap “Talk to a person” any time to get a team member again.");
+      return jsonResponse({ ok: true });
     case "message": {
+      if (conversation.mode !== "STAFF") return jsonError(409, "Join the chat first.");
       const problem = chatMessageProblem(input.body);
       if (problem) return jsonError(422, problem.replace("Ask us to allow file uploads and send the document instead.", "Use a secure file instead."));
       const message = await db.chatMessage.create({ data: { conversationId: id, sender: "STAFF", senderUserId: staff.id, body: input.body.trim(), createdAt: now } });

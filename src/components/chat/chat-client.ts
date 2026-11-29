@@ -6,12 +6,14 @@ import { postJson, requestJson } from "@/lib/fetch-json";
 
 // Browser helpers shared by the user widget and the staff inbox.
 
-export type ChatSenderKind = "USER" | "STAFF" | "SYSTEM";
+export type ChatSenderKind = "USER" | "STAFF" | "SYSTEM" | "BOT";
+export type ChatMode = "BOT" | "WAITING" | "STAFF";
 export type ChatMessage = {
   id: string;
   sender: ChatSenderKind;
   body: string | null;
   file: { name: string; type: string; size: number; url: string } | null;
+  options: string[];
   createdAt: string;
 };
 

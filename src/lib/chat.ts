@@ -1,13 +1,21 @@
 import "server-only";
 import type { ChatMessage, ChatSender } from "@prisma/client";
 import { db } from "./db";
+import { hoursSummary } from "@/components/site/hours";
+import { BUSINESS } from "./business";
+import { getBusiness } from "./business-settings";
+import type { BotContext, ChatModeName } from "./chat-bot";
+import { isOfficeOpen } from "./chat-rules";
 import { deleteObject } from "./file-storage";
+import { SHIPMENT_STATUS } from "./status-display";
 
 export type ChatMessageView = {
   id: string;
   sender: ChatSender;
   body: string | null;
   file: { name: string; type: string; size: number; url: string } | null;
+  /** Quick-reply buttons offered by the assistant. */
+  options: string[];
   createdAt: string;
 };
 
@@ -20,6 +28,7 @@ export function toMessageView(m: ChatMessage): ChatMessageView {
     sender: m.sender,
     body: m.body,
     file: m.fileKey && m.fileStatus === "READY" ? { name: m.fileName ?? "file", type: m.fileType ?? "", size: m.fileSize ?? 0, url: `/api/chat/files/${m.id}` } : null,
+    options: m.options,
     createdAt: m.createdAt.toISOString(),
   };
 }
@@ -50,4 +59,25 @@ export async function removeAbandonedChatUploads(): Promise<void> {
     if (m.fileKey) await deleteObject(m.fileKey).catch(() => undefined);
     await db.chatMessage.delete({ where: { id: m.id } }).catch(() => undefined);
   }
+}
+
+/** The assistant's context for a chat: saved business details, hours and whether the office is open. */
+export async function botContextFor(mode: ChatModeName): Promise<BotContext> {
+  const business = await getBusiness();
+  return {
+    business,
+    hoursText: hoursSummary(business.hours),
+    officeOpen: isOfficeOpen(business.weeklyHours, BUSINESS.timeZone),
+    mode,
+  };
+}
+
+/** Looks up a DN tracking number for the assistant: only what the public tracking page shows. */
+export async function lookUpShipmentForBot(trackingNumber: string) {
+  const shipment = await db.shipment.findUnique({
+    where: { trackingNumber },
+    select: { trackingNumber: true, status: true, destCity: true, events: { orderBy: { createdAt: "desc" }, take: 1, select: { location: true } } },
+  });
+  if (!shipment) return null;
+  return { trackingNumber: shipment.trackingNumber, statusLabel: SHIPMENT_STATUS[shipment.status].label, location: shipment.events[0]?.location ?? "", destCity: shipment.destCity };
 }

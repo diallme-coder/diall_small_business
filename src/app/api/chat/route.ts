@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   return jsonResponse({
     enabled: true,
     officeOpen,
-    conversation: { id: conversation.id, status: conversation.status, uploadsAllowedUntil: conversation.uploadsAllowedUntil?.toISOString() ?? null },
+    conversation: { id: conversation.id, status: conversation.status, mode: conversation.mode, uploadsAllowedUntil: conversation.uploadsAllowedUntil?.toISOString() ?? null },
     messages: messages.map(toMessageView),
     unread: url.searchParams.get("read") === "1" ? 0 : unread,
   });
