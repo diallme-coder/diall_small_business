@@ -11,19 +11,43 @@ import {
   type PDFField,
   type PDFFont,
 } from "pdf-lib";
+import { decryptPdf, PdfDecryptError, PdfPasswordError } from "./pdf-decrypt";
 import { guessSource, labelFromFieldName, type FieldKind, type FormField, type FormValues } from "./form-fields";
 
 export class PdfFormError extends Error {}
 
-async function load(bytes: Uint8Array): Promise<PDFDocument> {
-  let pdf: PDFDocument;
+async function parse(bytes: Uint8Array): Promise<PDFDocument> {
   try {
-    pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+    return await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
   } catch {
     throw new PdfFormError("This file could not be read as a PDF.");
   }
-  if (pdf.isEncrypted) throw new PdfFormError("This PDF is password-protected or locked, so it cannot be filled in here. Use an unlocked copy.");
-  return pdf;
+}
+
+/**
+ * The PDF's bytes with any lock removed. Locked forms that open without a password (most government forms)
+ * unlock on their own; a PDF that needs a password to open unlocks only with that password.
+ */
+export async function unlockPdf(bytes: Uint8Array, password = ""): Promise<{ bytes: Uint8Array; wasLocked: boolean }> {
+  const pdf = await parse(bytes);
+  if (!pdf.isEncrypted) return { bytes, wasLocked: false };
+  let plain: Uint8Array;
+  try {
+    plain = decryptPdf(bytes, password);
+  } catch (error) {
+    if (error instanceof PdfPasswordError) {
+      throw new PdfFormError(
+        password ? "That password does not open this PDF. Check it and upload again." : "This PDF needs a password to open. Enter it in the PDF password box and upload again.",
+      );
+    }
+    throw new PdfFormError(error instanceof PdfDecryptError ? error.message : "This locked PDF could not be unlocked.");
+  }
+  if ((await parse(plain)).isEncrypted) throw new PdfFormError("This locked PDF could not be unlocked.");
+  return { bytes: plain, wasLocked: true };
+}
+
+async function load(bytes: Uint8Array): Promise<PDFDocument> {
+  return parse((await unlockPdf(bytes)).bytes);
 }
 
 function kindOf(field: PDFField): FieldKind | null {

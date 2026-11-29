@@ -24,6 +24,7 @@ export function TemplateUploader() {
   const fileInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [password, setPassword] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +51,7 @@ export function TemplateUploader() {
       setProgress(null);
       return setError(putError);
     }
-    const confirmed = await postJson<{ templateId: string; fields: number }>(`/api/workplace/templates/${issued.data.templateId}/confirm`, {});
+    const confirmed = await postJson<{ templateId: string; fields: number }>(`/api/workplace/templates/${issued.data.templateId}/confirm`, password ? { password } : {});
     setProgress(null);
     if (!confirmed.ok) return setError(confirmed.error);
     router.push(`/admin/workplace/templates/${confirmed.data.templateId}?new=1`);
@@ -59,13 +60,16 @@ export function TemplateUploader() {
   return (
     <Card>
       <h2 className="text-lg font-bold text-ink">Add a form template</h2>
-      <p className="mt-1 text-sm text-ink-muted">Upload a fillable PDF (one with form fields, like most IRS and state forms). Its fields are found automatically; then you choose labels and what fills in ahead of time.</p>
+      <p className="mt-1 text-sm text-ink-muted">Upload a fillable PDF (one with form fields, like most IRS, USCIS and state forms; locked ones are unlocked automatically). Its fields are found automatically; then you choose labels and what fills in ahead of time.</p>
       <form onSubmit={submit} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field id="tpl-name" label="Form name" hint="For example: IRS Form W-7, Client intake">
           <Input id="tpl-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
         </Field>
         <Field id="tpl-desc" label="Short description (optional)">
           <Input id="tpl-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+        </Field>
+        <Field id="tpl-password" label="PDF password (optional)" hint="Only if the PDF asks for a password to open. Locked forms that open without one, like most IRS and USCIS forms, unlock on their own. The password is used once and never saved.">
+          <Input id="tpl-password" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
         </Field>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <input ref={fileInput} type="file" accept="application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
