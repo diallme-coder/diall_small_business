@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
+import { anyTaxService, type ServiceSwitches } from "@/lib/business-profile";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { BrandMark } from "./BrandMark";
 import { BusinessHours } from "./BusinessHours";
 import { Container } from "./Container";
 import { contactLinks } from "./contact-links";
-import { FOOTER_LINKS } from "./nav-items";
+import { FOOTER_LINKS, visibleLinks } from "./nav-items";
 
 const linkClass = "inline-flex min-h-11 items-center text-on-navy underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal-light";
 
@@ -27,18 +28,20 @@ function LinkColumn({ title, links }: { title: string; links: ReadonlyArray<{ hr
   );
 }
 
-function Disclaimers({ isSample }: { isSample: boolean }) {
-  const notices: ReadonlyArray<{ id: string; text: string; lang?: "es" }> = [
-    ...(isSample ? [{ id: "sample", text: DISCLAIMERS.sample }] : []),
-    { id: "tax", text: DISCLAIMERS.tax },
-    { id: "itin", text: DISCLAIMERS.itin },
-    { id: "immigration", text: DISCLAIMERS.immigration },
-    { id: "notaryEn", text: DISCLAIMERS.notaryEn },
-    { id: "notaryEs", text: DISCLAIMERS.notaryEs, lang: "es" },
-    { id: "money", text: DISCLAIMERS.money },
-    { id: "carrier", text: DISCLAIMERS.carrier },
-    { id: "pricing", text: DISCLAIMERS.pricing },
+function Disclaimers({ isSample, services }: { isSample: boolean; services: ServiceSwitches }) {
+  const tax = anyTaxService(services);
+  const all: ReadonlyArray<{ id: string; text: string; lang?: "es"; show: boolean }> = [
+    { id: "sample", text: DISCLAIMERS.sample, show: isSample },
+    { id: "tax", text: DISCLAIMERS.tax, show: tax },
+    { id: "itin", text: DISCLAIMERS.itin, show: services.itin },
+    { id: "immigration", text: DISCLAIMERS.immigration, show: true },
+    { id: "notaryEn", text: DISCLAIMERS.notaryEn, show: services.notary },
+    { id: "notaryEs", text: DISCLAIMERS.notaryEs, lang: "es", show: services.notary },
+    { id: "money", text: DISCLAIMERS.money, show: services.moneyTransfer },
+    { id: "shipping", text: DISCLAIMERS.shipping, show: services.shipping },
+    { id: "pricing", text: DISCLAIMERS.pricing, show: true },
   ];
+  const notices = all.filter((n) => n.show);
   return (
     <div className="space-y-2 text-xs leading-relaxed text-on-navy">
       {notices.map((notice) => (
@@ -82,7 +85,7 @@ export async function SiteFooter() {
           </address>
           <p className="mt-3 text-sm text-on-navy">Languages: {BUSINESS.languages.join(" · ")}</p>
         </div>
-        <LinkColumn title="Services" links={FOOTER_LINKS.services} />
+        <LinkColumn title="Services" links={visibleLinks(FOOTER_LINKS.services, business.services)} />
         <LinkColumn title="Company" links={FOOTER_LINKS.company} />
         <section aria-labelledby="footer-hours">
           <h2 id="footer-hours" className="text-sm font-bold uppercase tracking-[0.14em] text-signal-light">
@@ -95,7 +98,7 @@ export async function SiteFooter() {
       </Container>
       <div className="border-t border-white/15">
         <Container className="space-y-5 py-8">
-          <Disclaimers isSample={business.isSample} />
+          <Disclaimers isSample={business.isSample} services={business.services} />
           <p className="text-sm text-on-navy">
             &copy; {new Date().getFullYear()} {business.legalName}. All rights reserved.
           </p>

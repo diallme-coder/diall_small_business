@@ -13,7 +13,6 @@ export const BUSINESS = {
   // NYC rules require telling clients whether you will represent them in an audit. Only set true
   // if a CPA, enrolled agent or attorney on staff actually provides audit representation.
   representsAtAudit: false,
-  uspsApprovedProvider: true,
   // Money transfers go through a licensed money transmitter the store is an agent for.
   // No provider is named on the site; add one here only after an attorney approves the wording.
   moneyTransfer: { provider: null as string | null },

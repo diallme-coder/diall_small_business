@@ -10,17 +10,21 @@ import { RefundSection } from "@/components/site/RefundSection";
 import { ShippingSection } from "@/components/site/ShippingSection";
 import { TaxServices } from "@/components/site/TaxServices";
 import { UploadSection } from "@/components/site/UploadSection";
+import { anyTaxService } from "@/lib/business-profile";
+import { getBusiness } from "@/lib/business-settings";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { services } = await getBusiness();
+  const tax = anyTaxService(services);
   return (
     <>
       <Hero />
       <PromoHighlights />
       <TaxServices />
-      <ShippingSection />
-      <BookingSection />
-      <UploadSection />
-      <RefundSection />
+      {services.shipping && <ShippingSection />}
+      {tax && <BookingSection />}
+      {tax && <UploadSection />}
+      {services.individualTax && <RefundSection />}
       <ReceiptsSection />
       <CommunitySection />
       <FaqPreview />

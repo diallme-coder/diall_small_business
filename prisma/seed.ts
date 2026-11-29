@@ -83,12 +83,16 @@ async function seedTaxReturns() {
 
 async function seedShipments(createdById: string) {
   const rows = [
-    { id: "seed-ship-1", customerId: "seed-customer-1", carrier: "UPS", serviceLevel: "Ground", trackingNumber: "1Z999AA10123456784", recipientName: "Sample Recipient A", destCity: "Atlanta", destRegion: "GA", destPostalCode: "30301", weightLb: "4.5", feeCents: 2450, status: "IN_TRANSIT" },
-    { id: "seed-ship-2", customerId: "seed-customer-2", carrier: "USPS", serviceLevel: "Priority Mail", trackingNumber: "9400111899223197428490", recipientName: "Sample Recipient B", destCity: "Miami", destRegion: "FL", destPostalCode: "33101", weightLb: "2", feeCents: 1325, status: "DELIVERED" },
-    { id: "seed-ship-3", customerId: "seed-customer-3", carrier: "DHL", serviceLevel: "Express Worldwide", trackingNumber: "JJD0099999999", recipientName: "Sample Recipient C", destCity: "Dakar", destCountry: "SN", weightLb: "8", feeCents: 11800, status: "DROPPED_OFF" },
+    { id: "seed-ship-1", trackingNumber: "DN2SAMPE22", direction: "US_TO_NIGER", customerId: "seed-customer-1", senderName: "Sample Sender A", senderPhone: "(718) 555-0101", recipientName: "Sample Recipient A", recipientPhone: "+227 90 00 00 01", destCity: "Niamey", contents: "Clothes", weightLb: "14", feeCents: 11200, status: "IN_TRANSIT" },
+    { id: "seed-ship-2", trackingNumber: "DN3SAMPE33", direction: "NIGER_TO_US", customerId: "seed-customer-2", senderName: "Sample Sender B", senderPhone: "+227 90 00 00 02", recipientName: "Sample Recipient B", recipientPhone: "(718) 555-0102", destCity: "Bronx", contents: "Documents", weightLb: "2", feeCents: 5000, status: "READY_FOR_PICKUP" },
   ] as const;
+  const steps = {
+    IN_TRANSIT: [["RECEIVED", "Our office, Bronx, NY"], ["IN_TRANSIT", "On the way to Niger"]],
+    READY_FOR_PICKUP: [["RECEIVED", "Our office, Niamey, Niger"], ["IN_TRANSIT", "On the way to the United States"], ["ARRIVED", "Bronx, NY"], ["READY_FOR_PICKUP", "Our office, Bronx, NY"]],
+  } as const;
   for (const row of rows) {
-    await db.shipment.upsert({ where: { id: row.id }, create: { ...row, createdById }, update: {} });
+    const events = steps[row.status].map(([status, location], i) => ({ status, location, createdById, createdAt: daysFromNow(i - steps[row.status].length) }));
+    await db.shipment.upsert({ where: { id: row.id }, create: { ...row, createdById, events: { create: events } }, update: {} });
   }
 }
 
@@ -100,7 +104,7 @@ type SeedInvoice = {
 };
 
 const INVOICES: SeedInvoice[] = [
-  { id: "seed-invoice-1", customerId: "seed-customer-3", paid: true, items: [{ kind: "TAX_SERVICE", description: "Business tax return", unitAmountCents: 35000 }, { kind: "SHIPPING", description: "Document courier", unitAmountCents: 2500 }] },
+  { id: "seed-invoice-1", customerId: "seed-customer-3", paid: true, items: [{ kind: "TAX_SERVICE", description: "Business tax return", unitAmountCents: 35000 }, { kind: "SHIPPING", description: "Shipping to Niamey", unitAmountCents: 2500 }] },
   { id: "seed-invoice-2", customerId: "seed-customer-1", paid: false, items: [{ kind: "TAX_SERVICE", description: "Individual tax filing (W-2)", unitAmountCents: 9500 }, { kind: "OTHER", description: "E-file fee", unitAmountCents: 2500 }] },
 ];
 
@@ -145,7 +149,7 @@ async function seedInbox() {
   });
   await db.quoteRequest.upsert({
     where: { id: "seed-quote-1" },
-    create: { id: "seed-quote-1", name: "Sample Shipper", email: "shipper@example.com", fromZip: "10451", destCountry: "GH", weightLb: "12", lengthIn: "18", widthIn: "14", heightIn: "10", estimateCents: 14500 },
+    create: { id: "seed-quote-1", name: "Sample Shipper", email: "shipper@example.com", direction: "US_TO_NIGER", weightLb: "12", contents: "Gifts for family", estimateCents: 9600 },
     update: {},
   });
 }

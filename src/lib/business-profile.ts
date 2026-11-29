@@ -10,6 +10,33 @@ export const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thurs
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** Every listed "starting at" price, in the order the site shows them. Labels are shared by the site and the admin form. */
+/** Services the admin can switch on and off. Off means hidden from the public site and refused by its forms; staff pages keep working. */
+export const SERVICE_KEYS = ["individualTax", "businessTax", "itin", "bookkeeping", "notary", "moneyTransfer", "shipping", "printing"] as const;
+export type ServiceKey = (typeof SERVICE_KEYS)[number];
+export const SERVICE_LABELS: Record<ServiceKey, string> = {
+  individualTax: "Personal tax preparation",
+  businessTax: "Business tax preparation",
+  itin: "ITIN application help",
+  bookkeeping: "Bookkeeping",
+  notary: "Notary public",
+  moneyTransfer: "Money transfer",
+  shipping: "Shipping: United States ⇄ Niger",
+  printing: "Printing, copies and scanning",
+};
+export type ServiceSwitches = Record<ServiceKey, boolean>;
+
+/** True when any tax or bookkeeping service is on: booking, uploads and the refund estimator depend on it. */
+export const anyTaxService = (s: ServiceSwitches): boolean => s.individualTax || s.businessTax || s.itin || s.bookkeeping;
+
+/** Appointment types the public may book while these services are on. */
+export function bookableServices(s: ServiceSwitches): Array<"TAX_CONSULTATION" | "TAX_FILING" | "BUSINESS_TAX"> {
+  return [
+    ...(anyTaxService(s) ? (["TAX_CONSULTATION"] as const) : []),
+    ...(s.individualTax || s.itin ? (["TAX_FILING"] as const) : []),
+    ...(s.businessTax || s.bookkeeping ? (["BUSINESS_TAX"] as const) : []),
+  ];
+}
+
 export const PRICE_FIELDS = [
   { group: "individual", key: "w2", label: "W-2 Filing" },
   { group: "individual", key: "form1099", label: "1099 Filing" },
@@ -74,6 +101,24 @@ const dayHours = z
   })
   .refine((d) => d.closed || d.open < d.close, { message: "Closing time must be after opening time.", path: ["close"] });
 
+/** A phone number in any country's format, kept as typed. */
+const intlPhone = (label: string) =>
+  z
+    .string()
+    .trim()
+    .max(30, "Use 30 characters or fewer.")
+    .refine((v) => /^\+?[0-9 ().-]+$/.test(v) && v.replace(/\D/g, "").length >= 8 && v.replace(/\D/g, "").length <= 15, `Enter ${label} with its country code, for example +227 20 12 34 56.`);
+
+/** Dollars and cents, stored rounded to the cent. */
+const rate = (label: string) =>
+  z
+    .number({ error: `Enter ${label}.` })
+    .min(0, "Use 0 or more.")
+    .max(10_000, "That amount looks too high.")
+    .transform((v) => Math.round(v * 100) / 100);
+
+const shippingRate = z.object({ perLb: rate("the price per pound"), minimum: rate("the minimum charge") });
+
 const price = z.number({ error: "Enter a price in whole dollars." }).int("Use whole dollars.").min(0, "Use 0 or more.").max(100_000, "That price looks too high.");
 
 export const profileSchema = z.object({
@@ -100,12 +145,33 @@ export const profileSchema = z.object({
   promotions: z
     .array(z.object({ title: text("a promotion title", 60), text: text("the promotion text", 200) }))
     .max(MAX_PROMOTIONS, `Show at most ${MAX_PROMOTIONS} promotions.`),
+  /** The Niamey office: packages to Niger are picked up here; packages to the US are dropped off here. */
+  nigerOffice: z.object({
+    line1: text("the Niamey office address", 120),
+    city: text("the city", 60),
+    phone: intlPhone("the Niamey office phone"),
+  }),
+  /** US ⇄ Niger prices in dollars: price per pound with a minimum charge, for each direction. */
+  shippingRates: z.object({ usToNiger: shippingRate, nigerToUs: shippingRate }),
+  services: z.object({
+    individualTax: z.boolean(),
+    businessTax: z.boolean(),
+    itin: z.boolean(),
+    bookkeeping: z.boolean(),
+    notary: z.boolean(),
+    moneyTransfer: z.boolean(),
+    shipping: z.boolean(),
+    printing: z.boolean(),
+  }) satisfies z.ZodType<ServiceSwitches>,
+  /** Master switch for shipping status emails; staff still choose per update. */
+  shippingEmails: z.boolean(),
   /** While true the site shows "sample information" notices and marks prices as samples. */
   isSample: z.boolean(),
 });
 
 export type BusinessProfile = z.output<typeof profileSchema>;
 export type BusinessPrices = BusinessProfile["prices"];
+export type ShippingRates = BusinessProfile["shippingRates"];
 
 const open = (o: string, c: string) => ({ closed: false, open: o, close: c });
 const closed = { closed: true, open: "09:00", close: "17:00" };
@@ -131,6 +197,10 @@ export const DEFAULT_PROFILE: BusinessProfile = {
     { title: "Free Shipping Supplies", text: "Free tape and bubble wrap with every packed shipment." },
     { title: "Business Tax Packages", text: "Bookkeeping plus your business return in one yearly price." },
   ],
+  nigerOffice: { line1: "Quartier Plateau, Rue de la Sample", city: "Niamey", phone: "+227 20 00 00 00" },
+  shippingRates: { usToNiger: { perLb: 8, minimum: 40 }, nigerToUs: { perLb: 10, minimum: 50 } },
+  shippingEmails: true,
+  services: { individualTax: true, businessTax: true, itin: true, bookkeeping: true, notary: true, moneyTransfer: true, shipping: true, printing: true },
   isSample: true,
 };
 
@@ -169,6 +239,7 @@ export function groupHours(weeklyHours: BusinessProfile["weeklyHours"]): HoursRo
 export type Business = BusinessProfile & {
   phoneE164: string;
   fullAddress: string;
+  nigerOfficeAddress: string;
   googleMapsQuery: string;
   hours: HoursRow[];
 };
@@ -180,6 +251,7 @@ export function deriveBusiness(profile: BusinessProfile): Business {
     ...profile,
     phoneE164: `+1${usPhoneDigits(profile.phone) ?? ""}`,
     fullAddress,
+    nigerOfficeAddress: `${profile.nigerOffice.line1}, ${profile.nigerOffice.city}, Niger`,
     googleMapsQuery: fullAddress,
     hours: groupHours(profile.weeklyHours),
   };
@@ -188,6 +260,9 @@ export function deriveBusiness(profile: BusinessProfile): Business {
 /** Stored data over the defaults, so a field added later never blanks the site. Null when it isn't valid. */
 export function parseStoredProfile(stored: unknown): BusinessProfile | null {
   if (!stored || typeof stored !== "object") return null;
-  const result = profileSchema.safeParse({ ...DEFAULT_PROFILE, ...(stored as Record<string, unknown>) });
+  const saved = stored as Record<string, unknown>;
+  // Settings saved before a service existed get it switched on.
+  const services = { ...DEFAULT_PROFILE.services, ...(typeof saved.services === "object" ? (saved.services as object) : {}) };
+  const result = profileSchema.safeParse({ ...DEFAULT_PROFILE, ...saved, services });
   return result.success ? result.data : null;
 }

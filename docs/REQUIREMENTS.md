@@ -23,12 +23,18 @@ Audience: a Bronx, New York tax preparation and shipping storefront. Multilingua
 - ITIN Services — ITIN Application, ITIN Renewal
 - Bookkeeping — Monthly Bookkeeping, Financial Reports
 
-### Shipping services
-- Carriers: FedEx, UPS, USPS, DHL
-- Features: shipping rate calculator, domestic shipping, international shipping, package tracking lookup, label printing
+### Shipping services (changed 2026-11-29)
+- The store's own service between the United States (Bronx office) and Niger (Niamey office), in both directions. No outside carriers (FedEx, UPS, USPS and DHL were removed at the owner's request).
+- Price: per pound with a minimum per package, a separate rate for each direction, edited in Admin → Business settings.
+- Packages are dropped off at one office and picked up at the other.
 
-### Package tracking tool
-- Input: tracking number. Button: Track Package. Supports FedEx, UPS, USPS, DHL.
+### Package tracking
+- Each shipment gets its own number: "DN" + 8 characters (no 0/O/1/I/L). Staff post status updates (Received, In transit, Arrived, Ready for pickup, Picked up, Delayed, Cancelled) with a location and an optional note.
+- `/track?number=…` shows the progress and history, with no names, phones or contents. Rate limited.
+- Each update can email the sender: staff tick "Email the customer"; a master switch in Business settings turns all shipping emails off. Needs `RESEND_API_KEY` and `EMAIL_FROM`.
+
+### Service switches (added 2026-11-29)
+- Admin → Business settings → Services turns each service on or off. Off hides it from the public site (home, services, pricing, FAQ, menus, footer notices, booking choices) and the public forms refuse it. Staff pages keep working.
 
 ### Tax appointment booking
 - Services: Tax Consultation, Tax Filing, Business Tax Services
@@ -62,7 +68,7 @@ View appointments · View invoices · Download receipts · Upload documents · C
 - Reports: total customers, tax returns filed, shipments processed, monthly revenue
 
 ## Decisions taken
-- No carrier API yet: tracking links to each carrier's own tracking page; quotes are an instant **estimate** plus a request the office answers. "Label printing" = an in-store package/drop-off label PDF and a note that carrier postage labels are printed at the counter.
+- Shipping quotes are an instant price from the saved rates plus a request the office answers. The 4×6 label PDF carries the DN tracking number, the route, sender, recipient and pickup office.
 - Google Reviews: a "Read our reviews / Leave a review on Google" call-to-action using `BUSINESS.googleReviewsUrl`; no scraped or invented reviews. Testimonials render only real entries from `TESTIMONIALS` (hidden while empty).
 - Documents: private Vercel Blob store, presigned upload URLs, downloads streamed only after an access check, audit log.
 - Build happens on the owner's computer; this workspace cannot install packages.

@@ -1,46 +1,49 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Carrier, ShipmentStatus, type Prisma } from "@prisma/client";
+import { ShipmentDirection, ShipmentStatus, type Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
 import { businessDayRange, formatBusinessDate } from "@/lib/business-time";
-import { CARRIERS, carrierName, trackingUrl } from "@/lib/carriers";
+import { getBusiness } from "@/lib/business-settings";
+import { DIRECTION_LABEL, DIRECTIONS } from "@/lib/niger-shipping";
 import { customerDisplayName } from "@/lib/customers";
 import { formatCents } from "@/lib/money";
 import { SHIPMENT_STATUS } from "@/lib/status-display";
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Select, TableWrap, buttonClass } from "@/components/ui";
 import { AdminShipmentForm } from "@/components/shipping/AdminShipmentForm";
-import { ShipmentRowEditor } from "@/components/shipping/ShipmentRowEditor";
 
 export const metadata: Metadata = { title: "Shipping" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 100;
 
-type SearchParams = Promise<Record<"status" | "carrier" | "from" | "to" | "customerId", string | string[] | undefined>>;
+type SearchParams = Promise<Record<"status" | "direction" | "q" | "from" | "to" | "customerId", string | string[] | undefined>>;
 
 /** A query value may repeat (`?a=1&a=2`); take the first. */
 const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
-type Filters = { status?: ShipmentStatus; carrier?: Carrier; from: string; to: string; customerId?: string };
+type Filters = { status?: ShipmentStatus; direction?: ShipmentDirection; q: string; from: string; to: string; customerId?: string };
 
 function readFilters(params: Awaited<SearchParams>): Filters {
   const status = first(params.status);
-  const carrier = first(params.carrier);
+  const direction = first(params.direction);
   return {
     status: Object.values(ShipmentStatus).find((s) => s === status),
-    carrier: Object.values(Carrier).find((c) => c === carrier),
+    direction: Object.values(ShipmentDirection).find((d) => d === direction),
+    q: (first(params.q) ?? "").trim().slice(0, 100),
     from: first(params.from) ?? "",
     to: first(params.to) ?? "",
     customerId: first(params.customerId) || undefined,
   };
 }
 
-function toWhere({ status, carrier, from, to, customerId }: Filters): Prisma.ShipmentWhereInput {
+function toWhere({ status, direction, q, from, to, customerId }: Filters): Prisma.ShipmentWhereInput {
   const createdAt = businessDayRange(from, to);
+  const contains = { contains: q, mode: "insensitive" as const };
   return {
     ...(status ? { status } : {}),
-    ...(carrier ? { carrier } : {}),
+    ...(direction ? { direction } : {}),
+    ...(q ? { OR: [{ trackingNumber: { contains: q.replace(/[\s-]/g, "").toUpperCase() } }, { senderName: contains }, { recipientName: contains }, { senderPhone: contains }, { recipientPhone: contains }] } : {}),
     ...(customerId ? { customerId } : {}),
     ...(createdAt.gte || createdAt.lt ? { createdAt } : {}),
   };
@@ -50,7 +53,8 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
   await requireStaff();
   const filters = readFilters(await searchParams);
 
-  const [customers, shipments, filteredCustomer] = await Promise.all([
+  const [business, customers, shipments, filteredCustomer] = await Promise.all([
+    getBusiness(),
     db.customer.findMany({
       where: { deletedAt: null },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -70,8 +74,13 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Shipping" description="Create shipments, update status, add tracking numbers and print in-store labels." />
-      <AdminShipmentForm customers={customerOptions} />
+      <PageHeader title="Shipping" description="United States ⇄ Niger packages: create a shipment, then open it to post tracking updates." />
+      <AdminShipmentForm
+        customers={customerOptions}
+        rates={business.shippingRates}
+        defaultCities={{ US_TO_NIGER: business.nigerOffice.city, NIGER_TO_US: business.address.city }}
+        emailsEnabled={business.shippingEmails}
+      />
 
       <section aria-labelledby="shipments-heading" className="space-y-4">
         <h2 id="shipments-heading" className="text-xl font-bold text-ink">
@@ -85,7 +94,7 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
             </Link>
           </p>
         )}
-        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
           <Field id="filter-status" label="Status">
             <Select id="filter-status" name="status" defaultValue={filters.status ?? ""}>
               <option value="">All</option>
@@ -96,15 +105,18 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
               ))}
             </Select>
           </Field>
-          <Field id="filter-carrier" label="Carrier">
-            <Select id="filter-carrier" name="carrier" defaultValue={filters.carrier ?? ""}>
-              <option value="">All</option>
-              {CARRIERS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+          <Field id="filter-direction" label="Direction">
+            <Select id="filter-direction" name="direction" defaultValue={filters.direction ?? ""}>
+              <option value="">Both</option>
+              {DIRECTIONS.map((d) => (
+                <option key={d} value={d}>
+                  {DIRECTION_LABEL[d]}
                 </option>
               ))}
             </Select>
+          </Field>
+          <Field id="filter-q" label="Search">
+            <Input id="filter-q" name="q" defaultValue={filters.q} placeholder="Tracking no., name, phone" />
           </Field>
           <Field id="filter-from" label="From date">
             <Input id="filter-from" name="from" type="date" defaultValue={filters.from} />
@@ -125,13 +137,12 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="bg-mist text-ink-muted">
                 <tr>
+                  <th scope="col" className="px-4 py-3">Tracking no.</th>
                   <th scope="col" className="px-4 py-3">Created</th>
-                  <th scope="col" className="px-4 py-3">Recipient</th>
-                  <th scope="col" className="px-4 py-3">Carrier</th>
-                  <th scope="col" className="px-4 py-3">Tracking</th>
-                  <th scope="col" className="px-4 py-3">Weight / fee</th>
+                  <th scope="col" className="px-4 py-3">Direction</th>
+                  <th scope="col" className="px-4 py-3">Sender → recipient</th>
+                  <th scope="col" className="px-4 py-3">Weight / price</th>
                   <th scope="col" className="px-4 py-3">Status</th>
-                  <th scope="col" className="px-4 py-3">Update</th>
                   <th scope="col" className="px-4 py-3">Label</th>
                 </tr>
               </thead>
@@ -151,14 +162,12 @@ export default async function AdminShippingPage({ searchParams }: { searchParams
 
 type ShipmentRowData = {
   id: string;
+  trackingNumber: string;
   createdAt: Date;
+  direction: ShipmentDirection;
+  senderName: string;
   recipientName: string;
   destCity: string;
-  destRegion: string | null;
-  destCountry: string;
-  carrier: Carrier;
-  serviceLevel: string;
-  trackingNumber: string | null;
   weightLb: { toString(): string };
   feeCents: number;
   status: ShipmentStatus;
@@ -168,26 +177,18 @@ function ShipmentRow({ shipment: s }: { shipment: ShipmentRowData }) {
   const status = SHIPMENT_STATUS[s.status];
   return (
     <tr className="align-top">
+      <td className="px-4 py-3 whitespace-nowrap">
+        <Link href={`/admin/shipping/${s.id}`} className="font-mono font-semibold text-navy underline">
+          {s.trackingNumber}
+        </Link>
+      </td>
       <td className="px-4 py-3 whitespace-nowrap">{formatBusinessDate(s.createdAt)}</td>
+      <td className="px-4 py-3 whitespace-nowrap">{DIRECTION_LABEL[s.direction]}</td>
       <td className="px-4 py-3">
-        <p className="font-semibold text-ink">{s.recipientName}</p>
-        <p className="text-ink-muted">{[s.destCity, s.destRegion, s.destCountry].filter(Boolean).join(", ")}</p>
-      </td>
-      <td className="px-4 py-3">
-        {carrierName(s.carrier)}
-        <p className="text-ink-muted">{s.serviceLevel}</p>
-      </td>
-      <td className="px-4 py-3">
-        {s.trackingNumber ? (
-          <>
-            <p className="break-all">{s.trackingNumber}</p>
-            <a href={trackingUrl(s.carrier, s.trackingNumber)} target="_blank" rel="noopener noreferrer" className="font-semibold text-navy underline">
-              Track
-            </a>
-          </>
-        ) : (
-          <span className="text-ink-muted">Not added yet</span>
-        )}
+        <p className="font-semibold text-ink">
+          {s.senderName} → {s.recipientName}
+        </p>
+        <p className="text-ink-muted">to {s.destCity}</p>
       </td>
       <td className="px-4 py-3 whitespace-nowrap">
         {s.weightLb.toString()} lb
@@ -195,9 +196,11 @@ function ShipmentRow({ shipment: s }: { shipment: ShipmentRowData }) {
       </td>
       <td className="px-4 py-3">
         <Badge tone={status.tone}>{status.label}</Badge>
-      </td>
-      <td className="px-4 py-3">
-        <ShipmentRowEditor id={s.id} status={s.status} hasTracking={s.trackingNumber !== null} />
+        <p className="mt-1">
+          <Link href={`/admin/shipping/${s.id}`} className="text-sm font-semibold text-navy underline">
+            Update
+          </Link>
+        </p>
       </td>
       <td className="px-4 py-3">
         <a href={`/api/labels/${s.id}`} target="_blank" rel="noopener noreferrer" className={buttonClass("secondary", "sm", "whitespace-nowrap")}>

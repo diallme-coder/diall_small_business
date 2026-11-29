@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatBusinessDateTime } from "@/lib/business-time";
-import { APPOINTMENT_SERVICE, CARRIER, RETURN_STATUS, SHIPMENT_STATUS } from "@/lib/status-display";
+import { APPOINTMENT_SERVICE, RETURN_STATUS, SHIPMENT_STATUS } from "@/lib/status-display";
 import { formatCents } from "@/lib/money";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { StatCard } from "@/components/shell/StatCard";
@@ -102,7 +102,7 @@ export default async function DashboardOverviewPage() {
         <StatCard label="Latest shipment" value={latestShipment ? SHIPMENT_STATUS[latestShipment.status].label : "No shipments"}>
           {latestShipment ? (
             <>
-              <p>{CARRIER[latestShipment.carrier].label} to {latestShipment.recipientName}</p>
+              <p>{latestShipment.trackingNumber} to {latestShipment.recipientName}, {latestShipment.destCity}</p>
               <Link href="/dashboard/shipments" className="font-semibold text-navy underline">View shipments</Link>
             </>
           ) : (

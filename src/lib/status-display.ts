@@ -2,7 +2,6 @@
 import type {
   AppointmentService,
   AppointmentStatus,
-  Carrier,
   DocumentCategory,
   DocumentStatus,
   InvoiceStatus,
@@ -66,19 +65,13 @@ export const RETURN_TYPE: Record<ReturnType, LabelDisplay> = {
 };
 
 export const SHIPMENT_STATUS: Record<ShipmentStatus, StatusDisplay> = {
-  CREATED: { label: "Label created", tone: "neutral" },
-  DROPPED_OFF: { label: "Dropped off", tone: "info" },
+  RECEIVED: { label: "Received at our office", tone: "neutral" },
   IN_TRANSIT: { label: "In transit", tone: "info" },
-  DELIVERED: { label: "Delivered", tone: "success" },
-  EXCEPTION: { label: "Delivery exception", tone: "danger" },
-};
-
-/** Carrier names as plain text; no logos. */
-export const CARRIER: Record<Carrier, LabelDisplay> = {
-  FEDEX: { label: "FedEx" },
-  UPS: { label: "UPS" },
-  USPS: { label: "USPS" },
-  DHL: { label: "DHL" },
+  ARRIVED: { label: "Arrived in destination city", tone: "info" },
+  READY_FOR_PICKUP: { label: "Ready for pickup", tone: "warning" },
+  DELIVERED: { label: "Picked up", tone: "success" },
+  EXCEPTION: { label: "Delayed", tone: "danger" },
+  CANCELLED: { label: "Cancelled", tone: "neutral" },
 };
 
 export const QUOTE_STATUS: Record<QuoteStatus, StatusDisplay> = {

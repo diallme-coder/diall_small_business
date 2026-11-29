@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { Carrier } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
-import { carrierName } from "@/lib/carriers";
+import { DIRECTION_LABEL } from "@/lib/niger-shipping";
 import { formatBusinessDate, formatBusinessDateTime } from "@/lib/business-time";
 import { formatCents } from "@/lib/money";
 import { MESSAGE_STATUS, QUOTE_STATUS } from "@/lib/status-display";
@@ -92,18 +91,18 @@ async function QuotesTab() {
               <div>
                 <dt className="inline font-semibold">Route: </dt>
                 <dd className="inline">
-                  {q.fromZip} → {q.destCountry} {q.destPostalCode ?? ""}
+                  {DIRECTION_LABEL[q.direction]}
                 </dd>
               </div>
               <div>
                 <dt className="inline font-semibold">Package: </dt>
                 <dd className="inline">
-                  {q.weightLb.toString()} lb, {q.lengthIn.toString()} × {q.widthIn.toString()} × {q.heightIn.toString()} in
+                  {q.weightLb.toString()} lb
                 </dd>
               </div>
               <div>
-                <dt className="inline font-semibold">Carrier preference: </dt>
-                <dd className="inline">{q.carrierPref === "Any" ? "Any" : carrierName(q.carrierPref as Carrier)}</dd>
+                <dt className="inline font-semibold">Contents: </dt>
+                <dd className="inline">{q.contents ?? "Not given"}</dd>
               </div>
               <div>
                 <dt className="inline font-semibold">Website estimate: </dt>
@@ -114,7 +113,6 @@ async function QuotesTab() {
               id={q.id}
               status={q.status}
               quotedDollars={q.quotedCents === null ? "" : (q.quotedCents / 100).toFixed(2)}
-              quotedCarrier={q.quotedCarrier ?? ""}
               staffNote={q.staffNote ?? ""}
             />
           </Card>

@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
     title: { default: `${name} | Tax Preparation & Shipping in the Bronx`, template: `%s | ${name}` },
-    description: "Tax preparation, ITIN help, bookkeeping, notary, money transfer and FedEx, UPS, USPS and DHL shipping in the Bronx, NY.",
+    description: "Tax preparation, ITIN help, bookkeeping, notary, money transfer and United States–Niger shipping in the Bronx, NY.",
   };
 }
 

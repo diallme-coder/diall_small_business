@@ -45,7 +45,7 @@ test("SSN/ITIN-like numbers are caught; phones, ZIPs and tracking numbers are no
   assert.ok(!containsSsnLike("tracking 794644790138"));
 });
 
-test("card-like numbers are caught; phones and USPS tracking are not", () => {
+test("card-like numbers are caught; phones and long tracking-style numbers are not", () => {
   assert.ok(containsCardLike("4242 4242 4242 4242"));
   assert.ok(containsCardLike("4242-4242-4242-4242"));
   assert.ok(!containsCardLike("(718) 555-0142"));

@@ -2,14 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS } from "./nav-items";
 
-export function NavLinks({ orientation }: { orientation: "row" | "column" }) {
+export function NavLinks({ orientation, items }: { orientation: "row" | "column"; items: ReadonlyArray<{ href: string; label: string }> }) {
   const pathname = usePathname();
   const layout = orientation === "row" ? "flex items-center gap-1" : "flex flex-col";
   return (
     <ul className={layout}>
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const current = pathname === item.href;
         return (
           <li key={item.href}>

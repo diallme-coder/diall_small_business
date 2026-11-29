@@ -26,12 +26,12 @@ Not legal advice. Researched 2026-11-26 from official sources. Confirm with coun
 
 **Tax preparers** — https://tax.ny.gov/tp/reg/tpreg.htm: register with NYS (NYTPRIN). At the office, post the Certificate of Registration, a price list and Publication 135.1, and give clients Publication 135. A federal PTIN is also required (confirm at irs.gov).
 
-**Carriers** — use names as text only. Don't display logos or say "authorized"/"official" unless you are enrolled (FedEx Authorized ShipCenter, UPS Authorized Shipping Outlet, USPS Approved Postal Provider).
+**Shipping** — since 2026-11-29 the store ships only on its own, between the Bronx and Niamey; the site names no outside carrier. International shipping to Niger involves export rules (U.S. EAR / Census AES filing for some shipments, OFAC screening) and Niger customs; see the legal review list.
 
 ## Owner answers (2026-11-27)
 - **IRS Certifying Acceptance Agent: yes**, so `CONFIG.isCAA = true`. Make sure the business is on the IRS acceptance agent list before the site goes live.
 - **Money transfer provider:** dropped from the site on 2026-11-28 (owner's decision). The site says transfers go through a licensed money transmitter that the store is an agent for, without naming it. Confirm the partner's NY DFS license before advertising money transfers.
-- **Carriers: USPS Approved Postal Provider only** (`CONFIG.uspsApprovedProvider = true`). For FedEx, UPS and DHL the site still says the business is independent and not an authorized outlet. A USPS logo needs approval through the Approved Postal Provider program, so the site uses text names only.
+- **Carriers:** removed 2026-11-29 (owner's decision). The store now runs its own US ⇄ Niger shipping, so the USPS Approved Postal Provider wording is gone from the site.
 
 ## Still open
 - Real name, address, phone, hours and prices. Enter them in Admin → Business settings and untick the sample notice.

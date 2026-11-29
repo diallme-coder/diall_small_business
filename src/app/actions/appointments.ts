@@ -8,6 +8,7 @@ import { findBookableSlot, openSlots, type Slot } from "@/lib/appointments";
 import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
 import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
+import { bookableServices } from "@/lib/business-profile";
 import { formatBusinessTime, isValidDateISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
@@ -184,7 +185,11 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   if (!parsed.success) return fromZodError(parsed.error);
   const input = parsed.data;
 
-  const slot = findBookableSlot(input.date, input.time, new Date(), (await getBusiness()).hours);
+  const business = await getBusiness();
+  if (!bookableServices(business.services).includes(input.service)) {
+    return fail("Please check the highlighted fields.", { service: "We are not taking bookings for this service right now. Please call us." });
+  }
+  const slot = findBookableSlot(input.date, input.time, new Date(), business.hours);
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." });
 
   const confirmation = ok({ service: input.service, startsAtISO: slot.startsAt.toISOString() }, "Appointment requested.");

@@ -38,11 +38,13 @@ function ServiceCard({ group }: { group: CatalogGroup }) {
 }
 
 export async function TaxServices() {
-  const { prices } = await getBusiness();
+  const { prices, services } = await getBusiness();
+  const groups = taxGroups(prices, services);
+  if (groups.length === 0) return null;
   return (
     <Section id="tax-services" eyebrow="Tax services" title="Tax help for individuals, families and businesses" intro="Pick the service that fits. You see the final price before we begin.">
       <div className="grid gap-5 md:grid-cols-2">
-        {taxGroups(prices).map((group) => (
+        {groups.map((group) => (
           <ServiceCard key={group.id} group={group} />
         ))}
       </div>

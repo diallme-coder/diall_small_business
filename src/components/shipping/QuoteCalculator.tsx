@@ -1,142 +1,109 @@
 "use client";
 
-import { useId, useMemo, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
+import type { ShipmentDirection } from "@prisma/client";
 import { requestQuote } from "@/app/actions/quotes";
-import { Button, Card, Field, Input, Notice, Select } from "@/components/ui";
+import { Button, Card, Field, Input, Notice, Textarea } from "@/components/ui";
 import { Honeypot } from "@/components/forms/Honeypot";
 import { ActionNotice, fieldError, objectFromForm, useActionRunner } from "@/components/forms/action-runner";
-import { carrierName, CARRIERS } from "@/lib/carriers";
+import type { ShippingRates } from "@/lib/business-profile";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatCents } from "@/lib/money";
-import { COUNTRIES, estimateShipping, formatDays, type CarrierPreference } from "@/lib/shipping-estimate";
+import { DIRECTION_LABEL, DIRECTIONS, MAX_WEIGHT_LB, rateSummary, shippingPriceCents } from "@/lib/niger-shipping";
 
-const PACKAGE_FIELDS = ["fromZip", "destCountry", "destPostalCode", "weightLb", "lengthIn", "widthIn", "heightIn"];
+type Props = {
+  rates: ShippingRates;
+  /** Where each direction's package is dropped off and picked up. */
+  offices: { us: string; niger: string };
+};
 
-const SORTED_COUNTRIES = [...COUNTRIES.slice(0, 1), ...COUNTRIES.slice(1).sort((a, b) => a.name.localeCompare(b.name))];
-
-export function QuoteCalculator({ defaultFromZip }: { defaultFromZip: string }) {
+export function QuoteCalculator({ rates, offices }: Props) {
   const id = useId();
-  const [fromZip, setFromZip] = useState<string>(defaultFromZip);
-  const [destCountry, setDestCountry] = useState("US");
-  const [destPostalCode, setDestPostalCode] = useState("");
+  const [direction, setDirection] = useState<ShipmentDirection>("US_TO_NIGER");
   const [weightLb, setWeightLb] = useState("");
-  const [lengthIn, setLengthIn] = useState("");
-  const [widthIn, setWidthIn] = useState("");
-  const [heightIn, setHeightIn] = useState("");
-  const [carrierPref, setCarrierPref] = useState<CarrierPreference>("Any");
   const { pending, result, run } = useActionRunner(requestQuote);
 
-  const estimate = useMemo(
-    () =>
-      estimateShipping({
-        fromZip,
-        destCountry,
-        destPostalCode,
-        weightLb: Number(weightLb),
-        lengthIn: Number(lengthIn),
-        widthIn: Number(widthIn),
-        heightIn: Number(heightIn),
-        carrierPref,
-      }),
-    [fromZip, destCountry, destPostalCode, weightLb, lengthIn, widthIn, heightIn, carrierPref],
-  );
+  const weight = Number(weightLb);
+  const price = weightLb ? shippingPriceCents(direction, weight, rates) : null;
+  const rate = rateSummary(direction, rates);
+  const [dropOff, pickup] = direction === "US_TO_NIGER" ? [offices.us, offices.niger] : [offices.niger, offices.us];
+  const minimumApplies = price !== null && price === rate.minimumCents && Math.ceil(weight * rate.perLbCents) < rate.minimumCents;
 
   function onRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    run(
-      { ...objectFromForm(form), fromZip, destCountry, destPostalCode, weightLb, lengthIn, widthIn, heightIn, carrierPref },
-      () => form.reset(),
-    );
+    run({ ...objectFromForm(form), direction, weightLb }, () => form.reset());
   }
-
-  const isUs = destCountry === "US";
-  const packageErrors = PACKAGE_FIELDS.map((name) => fieldError(result, name)).filter(Boolean);
 
   return (
     <div className="space-y-8">
       <Card className="space-y-5">
-        <h2 className="text-xl font-bold text-ink">Package details</h2>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field id={`${id}-from`} label="Ship from ZIP" required>
-            <Input id={`${id}-from`} value={fromZip} onChange={(e) => setFromZip(e.target.value)} inputMode="numeric" maxLength={5} autoComplete="postal-code" />
-          </Field>
-          <Field id={`${id}-country`} label="Destination country" required>
-            <Select id={`${id}-country`} value={destCountry} onChange={(e) => setDestCountry(e.target.value)}>
-              {SORTED_COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field id={`${id}-postal`} label={isUs ? "Destination ZIP" : "Destination postal code (optional)"} required={isUs}>
-            <Input id={`${id}-postal`} value={destPostalCode} onChange={(e) => setDestPostalCode(e.target.value)} maxLength={20} autoComplete="off" />
-          </Field>
-          <Field id={`${id}-carrier`} label="Carrier preference">
-            <Select id={`${id}-carrier`} value={carrierPref} onChange={(e) => setCarrierPref(e.target.value as CarrierPreference)}>
-              <option value="Any">Any carrier</option>
-              {CARRIERS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-4">
-          <Field id={`${id}-weight`} label="Weight (lb)" required>
-            <Input id={`${id}-weight`} value={weightLb} onChange={(e) => setWeightLb(e.target.value)} inputMode="decimal" />
-          </Field>
-          <Field id={`${id}-length`} label="Length (in)" required>
-            <Input id={`${id}-length`} value={lengthIn} onChange={(e) => setLengthIn(e.target.value)} inputMode="decimal" />
-          </Field>
-          <Field id={`${id}-width`} label="Width (in)" required>
-            <Input id={`${id}-width`} value={widthIn} onChange={(e) => setWidthIn(e.target.value)} inputMode="decimal" />
-          </Field>
-          <Field id={`${id}-height`} label="Height (in)" required>
-            <Input id={`${id}-height`} value={heightIn} onChange={(e) => setHeightIn(e.target.value)} inputMode="decimal" />
+        <h2 className="text-xl font-bold text-ink">Your package</h2>
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold text-ink">Where is it going?</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {DIRECTIONS.map((d) => {
+              const r = rateSummary(d, rates);
+              const checked = d === direction;
+              return (
+                <label
+                  key={d}
+                  className={`flex cursor-pointer flex-col rounded-xl border-2 p-4 transition ${checked ? "border-navy bg-navy/5" : "border-slate-200 hover:border-slate-300"}`}
+                >
+                  <span className="flex items-center gap-2">
+                    <input type="radio" name={`${id}-direction`} value={d} checked={checked} onChange={() => setDirection(d)} className="h-4 w-4 accent-navy" />
+                    <span className="font-bold text-ink">{DIRECTION_LABEL[d]}</span>
+                  </span>
+                  <span className="mt-1 pl-6 text-sm text-ink-muted">
+                    {formatCents(r.perLbCents)} per lb · minimum {formatCents(r.minimumCents)}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div className="max-w-xs">
+          <Field id={`${id}-weight`} label="Weight (lb)" hint={`Up to ${MAX_WEIGHT_LB} lb per package.`} required error={fieldError(result, "weightLb")}>
+            <Input id={`${id}-weight`} value={weightLb} onChange={(e) => setWeightLb(e.target.value)} inputMode="decimal" placeholder="e.g. 12" />
           </Field>
         </div>
       </Card>
 
-      <section aria-labelledby={`${id}-results`} aria-live="polite" className="space-y-4">
-        <h2 id={`${id}-results`} className="text-xl font-bold text-ink">
-          Estimated prices
+      <section aria-labelledby={`${id}-price`} aria-live="polite" className="space-y-4">
+        <h2 id={`${id}-price`} className="text-xl font-bold text-ink">
+          Your price
         </h2>
-        {estimate.ok ? (
-          <>
-            <p className="text-ink-muted">
-              {estimate.destinationLabel} · billable weight {estimate.billableLb} lb
-            </p>
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {estimate.options.map((option) => (
-                <li key={`${option.carrier}-${option.service}`}>
-                  <Card className="h-full">
-                    <p className="text-sm font-semibold uppercase tracking-wide text-ink-muted">{carrierName(option.carrier)}</p>
-                    <p className="text-lg font-bold text-ink">{option.service}</p>
-                    <p className="mt-2 text-2xl font-bold text-navy">
-                      <span className="text-sm font-semibold text-ink-muted">Estimate </span>
-                      {formatCents(option.priceCents)}
-                    </p>
-                    <p className="text-sm text-ink-muted">Estimated {formatDays(option.minDays, option.maxDays)}</p>
-                  </Card>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="text-ink-muted">{estimate.error}</p>
-        )}
+        <Card className="space-y-3">
+          {price !== null ? (
+            <>
+              <p className="text-4xl font-bold text-navy">{formatCents(price)}</p>
+              <p className="text-ink-muted">
+                {weight} lb × {formatCents(rate.perLbCents)} per lb{minimumApplies ? ` is below the ${formatCents(rate.minimumCents)} minimum, so the minimum applies` : ""}.
+              </p>
+            </>
+          ) : (
+            <p className="text-ink-muted">{weightLb ? `Enter a weight between 0 and ${MAX_WEIGHT_LB} lb.` : "Enter the weight to see your price."}</p>
+          )}
+          <dl className="grid gap-3 border-t border-slate-100 pt-3 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="font-semibold text-ink">Drop off at</dt>
+              <dd className="text-ink-muted">{dropOff}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-ink">Recipient picks up at</dt>
+              <dd className="text-ink-muted">{pickup}</dd>
+            </div>
+          </dl>
+        </Card>
         <Notice tone="warning">{DISCLAIMERS.shippingEstimate}</Notice>
       </section>
 
       <section id="request" aria-labelledby={`${id}-request`} className="scroll-mt-24">
         <Card>
           <h2 id={`${id}-request`} className="text-xl font-bold text-ink">
-            Request an exact quote
+            Ask us to confirm
           </h2>
-          <p className="mt-1 text-ink-muted">Send us these package details and our office will reply with a firm price. Please do not include card, bank, Social Security or ITIN numbers.</p>
+          <p className="mt-1 text-ink-muted">Send us the details and our office will reply with a firm price. Please do not include card, bank, Social Security or ITIN numbers.</p>
           <form onSubmit={onRequest} noValidate className="relative mt-4 space-y-4">
             <Honeypot />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -150,14 +117,17 @@ export function QuoteCalculator({ defaultFromZip }: { defaultFromZip: string }) 
                 <Input id={`${id}-phone`} name="phone" type="tel" autoComplete="tel" maxLength={30} />
               </Field>
             </div>
-            {packageErrors.map((message) => (
-              <p key={message} role="alert" className="text-sm font-medium text-red-700">
-                {message}
+            <Field id={`${id}-contents`} label="What are you sending? (optional)" hint="For example: clothes, documents, phone accessories." error={fieldError(result, "contents")}>
+              <Textarea id={`${id}-contents`} name="contents" rows={2} maxLength={300} />
+            </Field>
+            {fieldError(result, "direction") ? (
+              <p role="alert" className="text-sm font-medium text-red-700">
+                {fieldError(result, "direction")}
               </p>
-            ))}
+            ) : null}
             <ActionNotice result={result} />
             <Button type="submit" disabled={pending}>
-              {pending ? "Sending…" : "Request an exact quote"}
+              {pending ? "Sending…" : "Send my request"}
             </Button>
           </form>
         </Card>

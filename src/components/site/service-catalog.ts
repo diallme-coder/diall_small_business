@@ -1,4 +1,4 @@
-import { PRICE_FIELDS, PRICE_GROUP_TITLES, type BusinessPrices } from "@/lib/business-profile";
+import { PRICE_FIELDS, PRICE_GROUP_TITLES, type BusinessPrices, type ServiceKey, type ServiceSwitches } from "@/lib/business-profile";
 import type { IconName } from "./Icon";
 
 export type CatalogLine = { label: string; amount: number };
@@ -11,9 +11,12 @@ const GROUP_INFO: ReadonlyArray<Omit<CatalogGroup, "lines">> = [
   { id: "bookkeeping", title: PRICE_GROUP_TITLES.bookkeeping, summary: "Monthly records, categorized expenses and clean reports for your business.", icon: "book" },
 ];
 
-/** The tax service groups with the saved "starting at" prices. */
-export function taxGroups(prices: BusinessPrices): ReadonlyArray<CatalogGroup> {
-  return GROUP_INFO.map((info) => ({
+/** Which on/off switch controls each price group. */
+export const GROUP_SERVICE: Record<CatalogGroup["id"], ServiceKey> = { individual: "individualTax", business: "businessTax", itin: "itin", bookkeeping: "bookkeeping" };
+
+/** The tax service groups that are switched on, with the saved "starting at" prices. */
+export function taxGroups(prices: BusinessPrices, services: ServiceSwitches): ReadonlyArray<CatalogGroup> {
+  return GROUP_INFO.filter((info) => services[GROUP_SERVICE[info.id]]).map((info) => ({
     ...info,
     lines: PRICE_FIELDS.filter((f) => f.group === info.id).map((f) => ({
       label: f.label,
@@ -21,8 +24,6 @@ export function taxGroups(prices: BusinessPrices): ReadonlyArray<CatalogGroup> {
     })),
   }));
 }
-
-export const CARRIER_NAMES = ["FedEx", "UPS", "USPS", "DHL"] as const;
 
 /** Maximum fees set by New York State law (Executive Law §136); see docs/compliance-notes.md. */
 export const NOTARY_FEE_DOLLARS = 2;

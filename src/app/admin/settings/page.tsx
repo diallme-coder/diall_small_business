@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { DEFAULT_PROFILE, parseStoredProfile } from "@/lib/business-profile";
 import { BUSINESS_SETTINGS_ID } from "@/lib/business-settings";
 import { formatBusinessDateTime } from "@/lib/business-time";
+import { emailConfigured } from "@/lib/email";
 import { BusinessSettingsForm } from "./BusinessSettingsForm";
 
 export const metadata: Metadata = { title: "Business settings" };
@@ -21,7 +22,7 @@ export default async function BusinessSettingsPage() {
     <>
       <PageHeader
         title="Business settings"
-        description="The name, contact details, address, hours, prices and promotions shown across the website, on receipts and on shipping labels."
+        description="Which services are offered, plus the name, contact details, hours, prices, shipping rates and promotions shown across the website, on receipts and on labels."
       />
       {row ? (
         <p className="mb-6 text-sm text-ink-muted">
@@ -31,7 +32,7 @@ export default async function BusinessSettingsPage() {
       ) : (
         <p className="mb-6 text-sm text-ink-muted">Nothing saved yet. The website is showing the sample details below.</p>
       )}
-      <BusinessSettingsForm initial={saved ?? DEFAULT_PROFILE} />
+      <BusinessSettingsForm initial={saved ?? DEFAULT_PROFILE} emailServiceReady={emailConfigured()} />
     </>
   );
 }

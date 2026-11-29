@@ -65,10 +65,10 @@ export default async function PrivacyPage() {
         <p>We do not sell your personal information. We share it only:</p>
         <ul>
           <li>With the IRS and state tax agencies when we file your return or ITIN application.</li>
-          <li>With a shipping carrier (FedEx, UPS, USPS or DHL) when we ship a package for you.</li>
+          <li>With our office in Niamey, Niger, and with customs authorities, when we ship a package between the United States and Niger for you.</li>
           <li>With the licensed money transmitter we work with, when you send money through us.</li>
           <li>
-            With service providers that run our systems for us under contracts that require them to protect your information: website hosting, our database, sign-in (Clerk), card payments (Stripe) and encrypted document storage (Vercel).
+            With service providers that run our systems for us under contracts that require them to protect your information: website hosting, our database, sign-in (Clerk), card payments (Stripe), encrypted document storage (Vercel) and shipping status emails (Resend).
           </li>
           <li>When the law requires it, for example a subpoena, or to protect against fraud or a security threat.</li>
           <li>With anyone else only if you ask us to, or give us written consent.</li>
@@ -109,7 +109,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="Cookies and other sites">
         <p>
-          We use only the cookies needed to keep you signed in and secure. We do not use advertising cookies. The map on our contact page loads from Google, and pages we link to (such as carrier tracking pages and Stripe&rsquo;s payment page) have their own privacy policies.
+          We use only the cookies needed to keep you signed in and secure. We do not use advertising cookies. The map on our contact page loads from Google, and pages we link to (such as Stripe&rsquo;s payment page) have their own privacy policies.
         </p>
       </LegalSection>
 

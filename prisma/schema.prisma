@@ -218,44 +218,64 @@ model TaxReturn {
 }
 
 // ─── Shipping ──────────────────────────────────────────────────────────────
+// The store's own US ⇄ Niger service: Bronx office ⇄ Niamey office. No outside carriers.
 
-enum Carrier {
-  FEDEX
-  UPS
-  USPS
-  DHL
+enum ShipmentDirection {
+  US_TO_NIGER
+  NIGER_TO_US
 }
 
 enum ShipmentStatus {
-  CREATED
-  DROPPED_OFF
+  RECEIVED         // at the sending office
   IN_TRANSIT
-  DELIVERED
-  EXCEPTION
+  ARRIVED          // at the receiving office's city
+  READY_FOR_PICKUP
+  DELIVERED        // picked up by the recipient
+  EXCEPTION        // delayed or a problem; see the update's note
+  CANCELLED
 }
 
 model Shipment {
-  id               String         @id @default(cuid())
-  customerId       String?
-  customer         Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  createdById      String
-  createdBy        User           @relation("ShipmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  carrier          Carrier
-  serviceLevel     String         @db.VarChar(60)
-  trackingNumber   String?        @unique @db.VarChar(40)
-  recipientName    String         @db.VarChar(100)
-  destCity         String         @db.VarChar(80)
-  destRegion       String?        @db.VarChar(60)
-  destPostalCode   String?        @db.VarChar(20)
-  destCountry      String         @default("US") @db.VarChar(2)
-  weightLb         Decimal        @db.Decimal(8, 2)
-  feeCents         Int            @default(0)
-  status           ShipmentStatus @default(CREATED)
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  id             String            @id @default(cuid())
+  // Our own number, shown to customers and on the label (src/lib/niger-shipping.ts).
+  trackingNumber String            @unique @db.VarChar(20)
+  direction      ShipmentDirection
+  customerId     String?
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdById    String
+  createdBy      User              @relation("ShipmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  senderName     String            @db.VarChar(100)
+  senderPhone    String            @db.VarChar(30)
+  // Where status emails go. Falls back to the linked customer's email.
+  senderEmail    String?           @db.VarChar(200)
+  recipientName  String            @db.VarChar(100)
+  recipientPhone String            @db.VarChar(30)
+  destCity       String            @db.VarChar(80)
+  contents       String?           @db.VarChar(300)
+  weightLb       Decimal           @db.Decimal(8, 2)
+  feeCents       Int               @default(0)
+  status         ShipmentStatus    @default(RECEIVED)
+  events         ShipmentEvent[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   @@index([customerId, createdAt])
   @@index([createdAt])
+}
+
+// One row per status update: the public tracking history. `note` is shown to the customer.
+model ShipmentEvent {
+  id          String         @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  status      ShipmentStatus
+  location    String         @db.VarChar(100)
+  note        String?        @db.VarChar(500)
+  createdById String
+  emailedAt   DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([shipmentId, createdAt])
 }
 
 enum QuoteStatus {
@@ -265,25 +285,19 @@ enum QuoteStatus {
 }
 
 model QuoteRequest {
-  id             String      @id @default(cuid())
-  name           String      @db.VarChar(100)
-  email          String      @db.VarChar(200)
-  phone          String?     @db.VarChar(30)
-  fromZip        String      @db.VarChar(10)
-  destCountry    String      @db.VarChar(2)
-  destPostalCode String?     @db.VarChar(20)
-  weightLb       Decimal     @db.Decimal(8, 2)
-  lengthIn       Decimal     @db.Decimal(6, 1)
-  widthIn        Decimal     @db.Decimal(6, 1)
-  heightIn       Decimal     @db.Decimal(6, 1)
-  carrierPref    String      @default("Any") @db.VarChar(10)
-  estimateCents  Int?
-  status         QuoteStatus @default(NEW)
-  quotedCents    Int?
-  quotedCarrier  String?     @db.VarChar(10)
-  staffNote      String?     @db.VarChar(1000)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  id            String            @id @default(cuid())
+  name          String            @db.VarChar(100)
+  email         String            @db.VarChar(200)
+  phone         String?           @db.VarChar(30)
+  direction     ShipmentDirection @default(US_TO_NIGER)
+  weightLb      Decimal           @db.Decimal(8, 2)
+  contents      String?           @db.VarChar(300)
+  estimateCents Int?
+  status        QuoteStatus       @default(NEW)
+  quotedCents   Int?
+  staffNote     String?           @db.VarChar(1000)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
 
   @@index([status, createdAt])
 }

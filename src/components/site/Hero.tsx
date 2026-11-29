@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
+import { anyTaxService } from "@/lib/business-profile";
 import { Container } from "./Container";
 import { CounterScene } from "./CounterScene";
 import { hoursSummary } from "./hours";
@@ -23,6 +24,8 @@ function HeroFact({ icon, children }: { icon: IconName; children: ReactNode }) {
 
 export async function Hero() {
   const business = await getBusiness();
+  const tax = anyTaxService(business.services);
+  const shipping = business.services.shipping;
   return (
     <section aria-labelledby="hero-heading" className="bg-navy-dark text-white">
       <Container className="grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
@@ -32,12 +35,12 @@ export async function Hero() {
             Tax Preparation &amp; Shipping Center
           </h1>
           <p style={riseDelay(160)} className="rise mt-5 max-w-xl text-lg text-on-navy sm:text-xl">
-            Fast Tax Filing, Secure Package Shipping, Professional Business Services
+            {[tax && "Fast Tax Filing", shipping && "Shipping Between the U.S. and Niger", "Professional Business Services"].filter(Boolean).join(", ")}
           </p>
           <div style={riseDelay(240)} className="rise mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
-            <ButtonLink href="/book" size="lg" className="px-3! sm:px-6!">File Taxes</ButtonLink>
-            <ButtonLink href="/quote" variant="secondary" size="lg" className={`px-3! sm:px-6! ${onDark}`}>Ship a Package</ButtonLink>
-            <ButtonLink href="/quote#request" variant="secondary" size="lg" className={`px-3! sm:px-6! ${onDark}`}>Request a Quote</ButtonLink>
+            {tax && <ButtonLink href="/book" size="lg" className="px-3! sm:px-6!">File Taxes</ButtonLink>}
+            {shipping && <ButtonLink href="/quote" variant={tax ? "secondary" : "primary"} size="lg" className={`px-3! sm:px-6! ${tax ? onDark : ""}`}>Ship to Niger</ButtonLink>}
+            {shipping && <ButtonLink href="/track" variant="secondary" size="lg" className={`px-3! sm:px-6! ${onDark}`}>Track a Package</ButtonLink>}
             <ButtonLink href="/contact" variant="secondary" size="lg" className={`px-3! sm:px-6! ${onDark}`}>Contact Us</ButtonLink>
           </div>
           <ul style={riseDelay(320)} className="rise mt-10 grid gap-4 text-sm text-on-navy sm:grid-cols-2">

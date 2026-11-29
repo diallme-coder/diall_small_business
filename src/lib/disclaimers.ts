@@ -31,18 +31,14 @@ export const DISCLAIMERS = {
   money:
     (moneyProvider ? `Money transfers are provided by ${moneyProvider}, a licensed money transmitter. ` : "Money transfers are provided by a licensed money transmitter. ") +
     "We act as its authorized agent and are not a money transmitter ourselves. Fees and exchange rates are shown before you pay. Ask us for the company's name and license details at the counter.",
-  carrier:
-    (BUSINESS.uspsApprovedProvider ? "We are a USPS Approved Postal Provider. " : "") +
-    "FedEx, UPS, USPS and DHL are trademarks of their owners, named only to describe our services. " +
-    (BUSINESS.uspsApprovedProvider
-      ? "For FedEx, UPS and DHL we are an independent business, not an authorized or official outlet of, or affiliated with, those carriers."
-      : "We are an independent business, not an authorized or official outlet of, or affiliated with, any carrier."),
+  shipping:
+    "We ship packages ourselves between our Bronx office and our Niamey office; we are not an agent of any outside carrier. We do not ship cash, firearms, drugs, batteries sold loose, or anything prohibited by U.S. or Niger law, and every package may be inspected and must clear customs. Any customs duties or taxes are the recipient's responsibility unless we agree otherwise in writing.",
   pricing:
     'Prices marked "starting at" depend on how complex your return or order is; we tell you the final price before we begin. Notary fees are the maximum set by New York State law.',
   refundEstimate:
     "This is a rough estimate for planning only, based on simplified federal rules. It is not tax advice and not a promise of any refund. Your actual refund depends on your full tax situation.",
   shippingEstimate:
-    "Shipping estimates are approximate. Your final price is confirmed at the counter after we weigh and measure your package.",
+    "The price shown uses the weight you enter. Your final price is confirmed at the counter after we weigh your package.",
   documents:
     "Documents are encrypted in transit and at rest, stored in a private bucket, and only shown to you and our staff. Never upload Social Security cards unless we ask, and never type SSN or bank numbers into a form on this site.",
 } as const;

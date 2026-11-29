@@ -46,9 +46,9 @@ export default async function TermsPage() {
       </LegalSection>
 
       <LegalSection title="Shipping">
-        <p>{DISCLAIMERS.carrier}</p>
+        <p>{DISCLAIMERS.shipping}</p>
         <p>
-          Each carrier&rsquo;s own terms of service apply to its delivery, including delivery times, size and weight limits, prohibited items, insurance and claims. You must tell us what is in your package and must not ship anything the carrier or the law prohibits. Tracking pages belong to the carriers.
+          You must tell us truthfully what is in your package. We may refuse, open for inspection, or hold any package that may contain prohibited items. Delivery times are estimates, not guarantees, and can change because of customs, flights or other events outside our control. Packages are picked up at our office in the destination city; the recipient must show photo ID. Please check your package at pickup and tell us right away about any damage or missing items.
         </p>
       </LegalSection>
 
@@ -82,7 +82,7 @@ export default async function TermsPage() {
 
       <LegalSection title="Responsibility">
         <p>
-          Nothing in these terms limits any right you have under New York or federal consumer protection law, or our responsibility for our own negligence or misconduct in preparing your return. We are not responsible for delays or losses caused by carriers, payment processors, government agencies, or events outside our reasonable control.
+          Nothing in these terms limits any right you have under New York or federal consumer protection law, or our responsibility for our own negligence or misconduct in preparing your return. We are not responsible for delays caused by airlines, customs, payment processors, government agencies, or events outside our reasonable control.
         </p>
       </LegalSection>
 

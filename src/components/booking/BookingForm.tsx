@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import type { AppointmentService } from "@prisma/client";
 import { bookAppointment, type BookingConfirmation } from "@/app/actions/appointments";
 import { Button, ButtonLink, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionNotice, fieldError, useActionRunner } from "@/components/forms/action-runner";
@@ -12,9 +13,9 @@ import { formatBusinessDateTime } from "@/lib/business-time";
 import { APPOINTMENT_SERVICE } from "@/lib/status-display";
 import { useAvailableSlots } from "./useAvailableSlots";
 
-type BookingFormProps = { hoursText: string; phone: string; phoneE164: string };
+type BookingFormProps = { hoursText: string; phone: string; phoneE164: string; services: ReadonlyArray<AppointmentService> };
 
-export function BookingForm({ hoursText, phone, phoneE164 }: BookingFormProps) {
+export function BookingForm({ hoursText, phone, phoneE164, services }: BookingFormProps) {
   const [bookable] = useState(() => bookingWindow(new Date()));
   const [date, setDate] = useState("");
   const { pending, result, run } = useActionRunner(bookAppointment);
@@ -46,8 +47,8 @@ export function BookingForm({ hoursText, phone, phoneE164 }: BookingFormProps) {
       <Field id="service" label="Service" required error={errorOf("service")}>
         <Select {...fieldProps("service")} required defaultValue="">
           <option value="" disabled>Choose a service</option>
-          {Object.entries(APPOINTMENT_SERVICE).map(([value, { label }]) => (
-            <option key={value} value={value}>{label}</option>
+          {services.map((value) => (
+            <option key={value} value={value}>{APPOINTMENT_SERVICE[value].label}</option>
           ))}
         </Select>
       </Field>

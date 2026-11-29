@@ -2,17 +2,13 @@ import { db } from "@/lib/db";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 import { getBusiness } from "@/lib/business-settings";
 import { formatBusinessDate } from "@/lib/business-time";
-import { carrierName } from "@/lib/carriers";
+import { siteUrl } from "@/lib/email";
 import { jsonError } from "@/lib/http";
-import { COUNTRIES } from "@/lib/shipping-estimate";
+import { pickupOffice } from "@/lib/niger-shipping";
 import { buildLabelPdf } from "./label-pdf";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function countryName(code: string): string {
-  return COUNTRIES.find((c) => c.code === code)?.name ?? code;
-}
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -25,24 +21,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   const business = await getBusiness();
   const pdf = await buildLabelPdf({
-    sender: { name: business.name, addressLines: [business.fullAddress, business.phone] },
-    recipientName: shipment.recipientName,
-    destinationLines: [
-      [shipment.destCity, shipment.destRegion, shipment.destPostalCode].filter(Boolean).join(", "),
-      countryName(shipment.destCountry),
-    ],
-    carrier: carrierName(shipment.carrier),
-    serviceLevel: shipment.serviceLevel,
+    business: { name: business.name, phone: business.phone },
+    routeText: shipment.direction === "US_TO_NIGER" ? "UNITED STATES  >>  NIGER" : "NIGER  >>  UNITED STATES",
+    sender: { name: shipment.senderName, phone: shipment.senderPhone },
+    recipient: { name: shipment.recipientName, phone: shipment.recipientPhone, city: shipment.destCity },
+    pickupOffice: pickupOffice(shipment.direction, business),
     weightLb: shipment.weightLb.toString(),
     trackingNumber: shipment.trackingNumber,
-    shipmentId: shipment.id,
+    trackUrl: `${siteUrl().replace(/^https?:\/\//, "")}/track`,
     dateText: formatBusinessDate(shipment.createdAt),
   });
 
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="label-${shipment.id}.pdf"`,
+      "Content-Disposition": `inline; filename="label-${shipment.trackingNumber}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

@@ -38,7 +38,7 @@ Assumed jurisdiction: a storefront in the Bronx (New York City, New York State, 
 9. **Retention promises.** The privacy policy says messages and quote requests are kept "up to two years". The app has no automatic purge yet. Approve the periods; we will build a scheduled purge to match.
 10. **Children's data.** Dependents' documents are uploaded by parents. Is any special handling needed beyond the statement in the policy?
 11. **ITIN / CAA wording.** `isCAA` is `true`. Confirm the office is on the IRS acceptance agent list, and approve: "can verify certain original identity documents at our office, so in many cases you do not have to mail them."
-12. **USPS Approved Postal Provider.** Confirm the program agreement allows the phrase "USPS Approved Postal Provider" on the website, and whether a USPS logo license is needed (the site uses text only).
+12. **US ⇄ Niger shipping.** The store now ships packages itself between the Bronx and Niamey. Confirm: what licenses or registrations this needs (for example as a freight forwarder or courier, in the U.S. and in Niger); export duties (U.S. Census AES filing above the value thresholds, export-control and OFAC screening of senders and recipients); the prohibited-items list and the customs-duty wording in `DISCLAIMERS.shipping`; liability limits for lost or damaged packages, and whether to offer declared-value coverage; and whether the status emails count as transactional.
 13. **Accessibility.** Is an accessibility statement (ADA / NYC Human Rights Law) recommended? The site targets WCAG 2.2 AA.
 
 ## 3. In-store checklist (not website work, but legally required or strongly recommended)
@@ -59,7 +59,7 @@ Assumed jurisdiction: a storefront in the Bronx (New York City, New York State, 
   - client responsibilities
   - audit-representation disclosure
   - ITIN outcome disclaimer
-  - carrier terms
+  - shipping terms (US ⇄ Niger)
   - billing disputes
   - acceptable use
   - NY governing law

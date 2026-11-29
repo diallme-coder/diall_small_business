@@ -16,7 +16,7 @@ export default async function FaqPage() {
       <PageBanner eyebrow="FAQ" title="Frequently asked questions" description="Straight answers about taxes, shipping, payments and our office." />
       <Container className="max-w-4xl space-y-12 py-14 sm:py-20">
         <FaqHashOpener />
-        {FAQ_TOPICS.map((topic) => (
+        {FAQ_TOPICS.filter((topic) => items.some((item) => item.topic === topic.id)).map((topic) => (
           <section key={topic.id} aria-labelledby={`faq-${topic.id}`}>
             <h2 id={`faq-${topic.id}`} className="mb-4 font-display text-2xl font-extrabold text-navy">
               {topic.title}

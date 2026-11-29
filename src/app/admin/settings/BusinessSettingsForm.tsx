@@ -8,6 +8,8 @@ import {
   MAX_PROMOTIONS,
   PRICE_FIELDS,
   PRICE_GROUP_TITLES,
+  SERVICE_KEYS,
+  SERVICE_LABELS,
   WEEK_ORDER,
   WEEKDAY_NAMES,
   type BusinessProfile,
@@ -16,8 +18,17 @@ import {
 type PriceGroup = keyof BusinessProfile["prices"];
 type Promotion = BusinessProfile["promotions"][number];
 
-/** Prices stay as typed text until submit, so a cleared box shows an error instead of turning into 0. */
-type FormState = Omit<BusinessProfile, "prices"> & { prices: Record<string, string> };
+/** Prices and rates stay as typed text until submit, so a cleared box shows an error instead of turning into 0. */
+type FormState = Omit<BusinessProfile, "prices" | "shippingRates"> & { prices: Record<string, string>; shippingRates: Record<RateKey, string> };
+
+const RATE_FIELDS = [
+  { direction: "usToNiger", key: "perLb", label: "Price per pound" },
+  { direction: "usToNiger", key: "minimum", label: "Minimum per package" },
+  { direction: "nigerToUs", key: "perLb", label: "Price per pound" },
+  { direction: "nigerToUs", key: "minimum", label: "Minimum per package" },
+] as const;
+type RateKey = `${(typeof RATE_FIELDS)[number]["direction"]}.${(typeof RATE_FIELDS)[number]["key"]}`;
+const RATE_DIRECTION_TITLES = { usToNiger: "United States → Niger", nigerToUs: "Niger → United States" } as const;
 
 const priceKey = (group: string, key: string) => `${group}.${key}`;
 
@@ -26,7 +37,8 @@ type TextOptions = { hint?: string } & Omit<ComponentProps<"input">, "id" | "nam
 function toFormState(profile: BusinessProfile): FormState {
   const prices: Record<string, string> = {};
   for (const f of PRICE_FIELDS) prices[priceKey(f.group, f.key)] = String((profile.prices[f.group] as Record<string, number>)[f.key]);
-  return { ...profile, prices };
+  const shippingRates = Object.fromEntries(RATE_FIELDS.map((f) => [`${f.direction}.${f.key}`, String(profile.shippingRates[f.direction][f.key])])) as Record<RateKey, string>;
+  return { ...profile, prices, shippingRates };
 }
 
 function toSubmission(state: FormState) {
@@ -35,7 +47,13 @@ function toSubmission(state: FormState) {
     const raw = state.prices[priceKey(f.group, f.key)]?.trim() ?? "";
     (prices[f.group] ??= {})[f.key] = raw === "" ? Number.NaN : Number(raw);
   }
-  return { ...state, prices };
+  const num = (raw: string | undefined) => (raw?.trim() ? Number(raw) : Number.NaN);
+  const r = state.shippingRates;
+  const shippingRates = {
+    usToNiger: { perLb: num(r["usToNiger.perLb"]), minimum: num(r["usToNiger.minimum"]) },
+    nigerToUs: { perLb: num(r["nigerToUs.perLb"]), minimum: num(r["nigerToUs.minimum"]) },
+  };
+  return { ...state, prices, shippingRates };
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
@@ -50,7 +68,7 @@ function Section({ title, description, children }: { title: string; description?
   );
 }
 
-export function BusinessSettingsForm({ initial }: { initial: BusinessProfile }) {
+export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: BusinessProfile; emailServiceReady: boolean }) {
   const [state, setState] = useState<FormState>(() => toFormState(initial));
   const { pending, result, run } = useActionRunner(saveBusinessSettings);
 
@@ -63,6 +81,8 @@ export function BusinessSettingsForm({ initial }: { initial: BusinessProfile }) 
   const setAddress = (key: keyof FormState["address"], value: string) => setState((s) => ({ ...s, address: { ...s.address, [key]: value } }));
   const setDay = (weekday: number, patch: Partial<FormState["weeklyHours"][number]>) =>
     setState((s) => ({ ...s, weeklyHours: s.weeklyHours.map((d, i) => (i === weekday ? { ...d, ...patch } : d)) }));
+  const setOffice = (key: keyof FormState["nigerOffice"], value: string) => setState((s) => ({ ...s, nigerOffice: { ...s.nigerOffice, [key]: value } }));
+  const setService = (key: (typeof SERVICE_KEYS)[number], on: boolean) => setState((s) => ({ ...s, services: { ...s.services, [key]: on } }));
   const setPromotion = (index: number, patch: Partial<Promotion>) =>
     setState((s) => ({ ...s, promotions: s.promotions.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
 
@@ -83,6 +103,17 @@ export function BusinessSettingsForm({ initial }: { initial: BusinessProfile }) 
   return (
     <form onSubmit={submit} className="max-w-4xl space-y-6" noValidate>
       <ActionNotice result={result} />
+
+      <Section title="Services" description="Untick a service to hide it from the website, the price list and the booking form. Staff pages and existing records are not affected.">
+        <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+          {SERVICE_KEYS.map((key) => (
+            <label key={key} className="flex min-h-11 items-center gap-3 text-ink">
+              <input type="checkbox" className="size-5" checked={state.services[key]} onChange={(e) => setService(key, e.target.checked)} />
+              <span className={state.services[key] ? "font-semibold" : "text-ink-muted line-through"}>{SERVICE_LABELS[key]}</span>
+            </label>
+          ))}
+        </div>
+      </Section>
 
       <Section title="Business name">
         <div className="grid gap-4 sm:grid-cols-2">
@@ -169,6 +200,53 @@ export function BusinessSettingsForm({ initial }: { initial: BusinessProfile }) 
             </fieldset>
           ))}
         </div>
+      </Section>
+
+      <Section title="Shipping: United States ⇄ Niger" description="Rates for the price calculator and new shipments, the Niamey office shown to customers, and status emails.">
+        <div className="grid gap-6 sm:grid-cols-2">
+          {(["usToNiger", "nigerToUs"] as const).map((direction) => (
+            <fieldset key={direction} className="space-y-3">
+              <legend className="mb-2 font-semibold text-ink">{RATE_DIRECTION_TITLES[direction]}</legend>
+              {RATE_FIELDS.filter((f) => f.direction === direction).map((f) => {
+                const path = `shippingRates.${f.direction}.${f.key}`;
+                const key = `${f.direction}.${f.key}` as RateKey;
+                return (
+                  <Field key={path} id={path} label={f.label} required error={errorOf(path)}>
+                    <div className="flex items-center gap-2">
+                      <span aria-hidden="true" className="text-ink-muted">$</span>
+                      <Input
+                        id={path}
+                        inputMode="decimal"
+                        className="w-32!"
+                        value={state.shippingRates[key]}
+                        onChange={(e) => setState((s) => ({ ...s, shippingRates: { ...s.shippingRates, [key]: e.target.value } }))}
+                        {...invalid(path)}
+                      />
+                    </div>
+                  </Field>
+                );
+              })}
+            </fieldset>
+          ))}
+        </div>
+        <fieldset className="grid gap-4 border-t border-line pt-4 sm:grid-cols-6">
+          <legend className="mb-2 font-semibold text-ink">Niamey office</legend>
+          <div className="sm:col-span-6">{text("nigerOffice.line1", "Address", state.nigerOffice.line1, (v) => setOffice("line1", v), { hint: "Where packages to Niger are picked up and packages to the US are dropped off." })}</div>
+          <div className="sm:col-span-3">{text("nigerOffice.city", "City", state.nigerOffice.city, (v) => setOffice("city", v))}</div>
+          <div className="sm:col-span-3">{text("nigerOffice.phone", "Phone", state.nigerOffice.phone, (v) => setOffice("phone", v), { type: "tel", hint: "With country code, e.g. +227 20 12 34 56" })}</div>
+        </fieldset>
+        <label className="flex items-start gap-3 border-t border-line pt-4 text-ink">
+          <input type="checkbox" className="mt-1 size-5" checked={state.shippingEmails} onChange={(e) => set("shippingEmails", e.target.checked)} />
+          <span>
+            <span className="block font-semibold">Allow shipping status emails</span>
+            <span className="block text-sm text-ink-muted">
+              When this is on, staff see an “Email the customer” box on each shipment update and choose whether to send it. When it is off, no shipping emails are sent.
+            </span>
+            {!emailServiceReady && (
+              <span className="mt-1 block text-sm font-medium text-amber-800">The email service is not connected yet, so no emails can go out until it is set up.</span>
+            )}
+          </span>
+        </label>
       </Section>
 
       <Section title="Promotions" description={`Shown in the banner at the top of every page and on the home page. Up to ${MAX_PROMOTIONS}; remove them all to hide both.`}>

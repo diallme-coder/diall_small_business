@@ -7,7 +7,7 @@
 const SSN_LIKE = /(?<!\d)\d{3}[- ]?\d{2}[- ]?\d{4}(?!\d)/;
 
 // A run of 13 to 19 digits, optionally separated by single spaces or dashes (the length of payment cards).
-// Phones (10-11 digits) and 12-digit tracking numbers pass; 20+ digit USPS tracking numbers also pass
+// Phones (10-11 digits) and 12-digit tracking numbers pass; 20+ digit numbers also pass
 // because the look-arounds reject a partial match inside a longer run.
 const CARD_LIKE = /(?<!\d)(?:\d[ -]?){12,18}\d(?!\d)/;
 

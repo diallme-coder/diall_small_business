@@ -5,6 +5,7 @@ import { TaxRightsNotice } from "@/components/site/TaxRightsNotice";
 import { hoursSummary } from "@/components/site/hours";
 import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
+import { bookableServices } from "@/lib/business-profile";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { name } = await getBusiness();
@@ -13,6 +14,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function BookPage() {
   const business = await getBusiness();
+  const services = bookableServices(business.services);
+  if (services.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <PageHeader title="Appointments" description={`We are not taking online bookings right now. Please call us at ${business.phone}.`} />
+      </div>
+    );
+  }
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
       <PageHeader
@@ -22,7 +31,7 @@ export default async function BookPage() {
       <div className="mb-6">
         <TaxRightsNotice />
       </div>
-      <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} />
+      <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} services={services} />
     </div>
   );
 }

@@ -1,11 +1,24 @@
 import { BUSINESS } from "@/lib/business";
 import { DISCLAIMERS } from "@/lib/disclaimers";
-import type { Business } from "@/lib/business-profile";
+import { anyTaxService, type Business, type ServiceSwitches } from "@/lib/business-profile";
 import { hoursSummary } from "./hours";
 
 export type FaqParagraph = { text: string; lang?: "es" };
 export type FaqTopic = "taxes" | "shipping" | "payments" | "office";
 export type FaqItem = { id: string; topic: FaqTopic; question: string; answer: ReadonlyArray<FaqParagraph>; preview?: boolean };
+
+/** Questions that only make sense while a service is on. Items not listed always show. */
+const ITEM_SERVICE: Record<string, (s: ServiceSwitches) => boolean> = {
+  book: anyTaxService,
+  bring: anyTaxService,
+  itin: (s) => s.itin,
+  "refund-guarantee": anyTaxService,
+  niger: (s) => s.shipping,
+  price: (s) => s.shipping,
+  tracking: (s) => s.shipping,
+  notary: (s) => s.notary,
+  money: (s) => s.moneyTransfer,
+};
 
 export const FAQ_TOPICS: ReadonlyArray<{ id: FaqTopic; title: string }> = [
   { id: "taxes", title: "Taxes and appointments" },
@@ -56,23 +69,26 @@ const STATIC_FAQ_ITEMS: ReadonlyArray<FaqItem> = [
     answer: [p(DISCLAIMERS.tax)],
   },
   {
-    id: "quotes",
+    id: "niger",
     topic: "shipping",
-    question: "How do shipping quotes work?",
+    question: "Where do you ship?",
     preview: true,
-    answer: [p("Use the shipping calculator for an instant estimate, or send a quote request and our office will answer it."), p(DISCLAIMERS.shippingEstimate)],
+    answer: [
+      p("We ship between the United States and Niger, in both directions. Drop off your package at our Bronx office for Niger, or at our Niamey office for the United States. The recipient picks it up at our office in the other city."),
+      p(DISCLAIMERS.shipping),
+    ],
   },
   {
-    id: "carriers",
+    id: "price",
     topic: "shipping",
-    question: "Which carriers do you ship with?",
-    answer: [p("FedEx, UPS, USPS and DHL, for domestic and international packages."), p(DISCLAIMERS.carrier)],
+    question: "How much does shipping cost?",
+    answer: [p("The price is a set amount per pound, with a minimum per package. Each direction has its own rate. Enter the weight on the shipping page to see your price."), p(DISCLAIMERS.shippingEstimate)],
   },
   {
     id: "tracking",
     topic: "shipping",
     question: "How do I track a package?",
-    answer: [p("Enter your tracking number on the tracking page. Where we can, we recognize the carrier from the number and send you to that carrier's own tracking page, which shows the latest status. You can also pick the carrier yourself.")],
+    answer: [p("Every package gets its own tracking number that starts with DN. Enter it on the tracking page to see each step, from our office to pickup. If you gave us your email, we can also email you when the status changes.")],
   },
   {
     id: "pay",
@@ -106,10 +122,10 @@ const STATIC_FAQ_ITEMS: ReadonlyArray<FaqItem> = [
   },
 ];
 
-/** All FAQ items; the hours answer uses the saved business hours. */
+/** FAQ items for the services that are on; the hours answer uses the saved business hours. */
 export function faqItems(business: Business): ReadonlyArray<FaqItem> {
   return [
-    ...STATIC_FAQ_ITEMS,
+    ...STATIC_FAQ_ITEMS.filter((item) => ITEM_SERVICE[item.id]?.(business.services) ?? true),
     {
       id: "hours",
       topic: "office",

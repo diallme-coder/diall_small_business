@@ -8,11 +8,13 @@ import { Container } from "./Container";
 import { Icon } from "./Icon";
 import { MobileMenu } from "./MobileMenu";
 import { NavLinks } from "./NavLinks";
+import { NAV_ITEMS, visibleLinks } from "./nav-items";
 
 const focusRing = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal";
 
 export async function SiteHeader() {
   const business = await getBusiness();
+  const navItems = visibleLinks(NAV_ITEMS, business.services);
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center gap-2">
@@ -22,7 +24,7 @@ export async function SiteHeader() {
         </Link>
 
         <nav aria-label="Primary" className="ml-4 hidden lg:block">
-          <NavLinks orientation="row" />
+          <NavLinks orientation="row" items={navItems} />
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
@@ -42,7 +44,7 @@ export async function SiteHeader() {
           </ButtonLink>
           <MobileMenu>
             <nav aria-label="Mobile">
-              <NavLinks orientation="column" />
+              <NavLinks orientation="column" items={navItems} />
             </nav>
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
               <ButtonLink href="/book" size="lg" className="flex-1">
