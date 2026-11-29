@@ -3,9 +3,10 @@ import { ButtonLink, Card } from "@/components/ui";
 import { Section } from "./Section";
 import { hoursSummary } from "./hours";
 import { getBusiness } from "@/lib/business-settings";
+import { bookableServices } from "@/lib/business-profile";
 
 const STEPS = [
-  { title: "Choose a service", text: "Tax Consultation, Tax Filing or Business Tax Services." },
+  { title: "Choose a service", text: "Pick the tax service you need." },
   { title: "Pick a date and time", text: "Tell us the day and the time that suit you." },
   { title: "We confirm", text: "Our office confirms your appointment with you." },
 ] as const;
@@ -34,7 +35,7 @@ export async function BookingSection() {
           </ButtonLink>
         </div>
         <Card className="p-5 sm:p-6">
-          <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} />
+          <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} services={bookableServices(business.services)} />
         </Card>
       </div>
     </Section>
