@@ -150,7 +150,14 @@ export function FormFiller({ templateId, form, customerId, initialTitle, fields,
               <h2 className="text-lg font-bold text-ink">{group.page ? `Page ${group.page}` : "Other fields"}</h2>
               <div className="space-y-5">
                 {shown.map((f) => (
-                  <FieldInput key={f.name} field={f} value={values[f.name]} prefilled={prefilledNow(f)} onChange={(v) => set(f.name, v)} />
+                  <FieldInput
+                    key={f.name}
+                    field={f}
+                    position={`${group.page ? `Page ${group.page}` : "Other"} · box ${group.fields.indexOf(f) + 1} of ${group.fields.length}`}
+                    value={values[f.name]}
+                    prefilled={prefilledNow(f)}
+                    onChange={(v) => set(f.name, v)}
+                  />
                 ))}
               </div>
             </Card>
@@ -179,13 +186,21 @@ export function FormFiller({ templateId, form, customerId, initialTitle, fields,
   );
 }
 
-type FieldInputProps = { field: FormField; value: string | boolean | undefined; prefilled: boolean; onChange: (value: string | boolean) => void };
+type FieldInputProps = {
+  field: FormField;
+  /** Where the box sits on the form, e.g. "Page 2 · box 5 of 32", so staff can find it on the PDF. */
+  position: string;
+  value: string | boolean | undefined;
+  prefilled: boolean;
+  onChange: (value: string | boolean) => void;
+};
 
 /** One form field: a persistent label, a "Prefilled" mark staff should check, and a character count where the PDF has a limit. */
-function FieldInput({ field: f, value, prefilled, onChange }: FieldInputProps) {
+function FieldInput({ field: f, position, value, prefilled, onChange }: FieldInputProps) {
   const id = `f-${f.name}`;
   const text = typeof value === "string" ? value : "";
   const mark = prefilled ? <Badge tone="info">Prefilled</Badge> : null;
+  const where = <span className="text-xs font-normal text-ink-muted">{position}</span>;
 
   if (f.kind === "checkbox") {
     return (
@@ -193,6 +208,7 @@ function FieldInput({ field: f, value, prefilled, onChange }: FieldInputProps) {
         <input id={id} type="checkbox" className="size-5 flex-none" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
         <span>{f.label}</span>
         {mark}
+        {where}
       </label>
     );
   }
@@ -200,8 +216,8 @@ function FieldInput({ field: f, value, prefilled, onChange }: FieldInputProps) {
   if (f.kind === "radio" && f.options.length <= MAX_RADIO_OPTIONS) {
     return (
       <fieldset className="space-y-1.5">
-        <legend className="flex items-center gap-2 text-sm font-semibold text-ink">
-          {f.label} {mark}
+        <legend className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
+          {f.label} {mark} {where}
         </legend>
         <div className="flex flex-wrap gap-x-5">
           {["", ...f.options].map((o) => (
@@ -217,8 +233,8 @@ function FieldInput({ field: f, value, prefilled, onChange }: FieldInputProps) {
 
   const label = (
     <div className="flex items-end justify-between gap-3">
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-semibold text-ink">
-        {f.label} {mark}
+      <label htmlFor={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
+        {f.label} {mark} {where}
       </label>
       {f.kind === "text" && f.maxLength && (
         <span id={`${id}-count`} className={`flex-none text-xs tabular-nums ${text.length >= f.maxLength ? "font-semibold text-amber-800" : "text-ink-muted"}`}>

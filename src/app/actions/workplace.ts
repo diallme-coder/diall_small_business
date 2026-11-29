@@ -217,6 +217,25 @@ export async function setTemplateArchived(input: unknown): Promise<ActionResult>
 }
 
 /**
+ * Admins: deletes a template and its blank PDF. Refused while saved forms use it, so no saved form
+ * loses its template; archive the template instead.
+ */
+export async function deleteTemplate(input: unknown): Promise<ActionResult> {
+  const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
+  const parsed = z.object({ id: z.string().min(1) }).safeParse(input);
+  if (!parsed.success) return fail("Template not found.");
+  const template = await db.formTemplate.findUnique({ where: { id: parsed.data.id }, select: { name: true, storageKey: true, _count: { select: { filledForms: true } } } });
+  if (!template) return fail("This template no longer exists.");
+  if (template._count.filledForms > 0) return fail("Saved forms use this template, so it cannot be deleted. Archive it instead; staff will no longer see it.");
+  await db.formTemplate.delete({ where: { id: parsed.data.id } });
+  await deleteObject(template.storageKey).catch(() => undefined);
+  await logInput(admin, "workplace", "template.deleted", `Deleted the form template "${template.name}"`, { type: "template", id: parsed.data.id });
+  revalidateWorkplace();
+  return ok(undefined, "Template deleted.");
+}
+
+/**
  * Admins: reads the template's PDF again and replaces its field settings with fresh first guesses
  * (labels, prefill sources, hidden barcodes). For templates added before the guesses improved.
  */

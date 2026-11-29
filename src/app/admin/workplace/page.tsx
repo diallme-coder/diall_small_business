@@ -10,6 +10,7 @@ import { can } from "@/lib/permissions";
 import { parseFields, staffEmailLookup, workplaceOn } from "@/lib/workplace";
 import { Badge, Button, EmptyState, Input, PageHeader, Select, TableWrap, buttonClass } from "@/components/ui";
 import { StartForm } from "@/components/workplace/StartForm";
+import { DeleteTemplateButton } from "@/components/workplace/DeleteTemplateButton";
 import { TemplateUploader } from "@/components/workplace/TemplateUploader";
 
 export const metadata: Metadata = { title: "Workplace" };
@@ -173,6 +174,11 @@ export default async function WorkplacePage({ searchParams }: { searchParams: Pr
                   <a href={`/api/workplace/templates/${t.id}/file`} target="_blank" rel="noopener" className={buttonClass("ghost", "sm")}>
                     Blank PDF
                   </a>
+                  {t._count.filledForms === 0 ? (
+                    <DeleteTemplateButton id={t.id} name={t.name} />
+                  ) : (
+                    <span className="text-xs text-ink-muted">Used by saved forms, so it can only be archived.</span>
+                  )}
                 </li>
               ))}
             </ul>
