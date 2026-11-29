@@ -167,6 +167,8 @@ export const profileSchema = z.object({
   }) satisfies z.ZodType<ServiceSwitches>,
   /** Master switch for shipping status emails; staff still choose per update. */
   shippingEmails: z.boolean(),
+  /** Staff tool: the Workplace (filling out PDF forms). Off hides it and refuses its pages and actions; saved forms are kept. */
+  workplace: z.boolean(),
   /** While true the site shows "sample information" notices and marks prices as samples. */
   isSample: z.boolean(),
 });
@@ -202,6 +204,7 @@ export const DEFAULT_PROFILE: BusinessProfile = {
   nigerOffice: { line1: "Quartier Plateau, Rue de la Sample", city: "Niamey", phone: "+227 20 00 00 00" },
   shippingRates: { usToNiger: { perLb: 8, minimum: 40 }, nigerToUs: { perLb: 10, minimum: 50 } },
   shippingEmails: true,
+  workplace: true,
   services: { individualTax: true, businessTax: true, itin: true, bookkeeping: true, notary: true, moneyTransfer: true, shipping: true, printing: true, liveChat: true },
   isSample: true,
 };

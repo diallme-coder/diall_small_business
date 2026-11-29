@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
+import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 import { presignUpload } from "@/lib/file-storage";
 import { jsonError, jsonResponse, readJsonBody } from "@/lib/http";
 import { can } from "@/lib/permissions";
@@ -21,6 +22,7 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const admin = await getStaffForApi();
   if (!admin || !can(admin.role, "workplace.templates")) return jsonError(403, "Only admins can add form templates.");
+  if (!(await workplaceOn())) return jsonError(403, WORKPLACE_OFF);
   const parsed = bodySchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid request.");
   const body = parsed.data;

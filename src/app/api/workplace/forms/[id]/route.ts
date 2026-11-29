@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
+import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 import { logOutput } from "@/lib/activity";
 import { openObject } from "@/lib/file-storage";
 import { contentDispositionName } from "@/lib/file-names";
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const staff = await getStaffForApi();
   if (!staff) return jsonError(403, "Staff only.");
+  if (!(await workplaceOn())) return jsonError(403, WORKPLACE_OFF);
   const { id } = await params;
   const url = new URL(request.url);
   const wanted = Number(url.searchParams.get("version")) || null;

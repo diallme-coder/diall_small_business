@@ -12,6 +12,7 @@ import { deleteObject, putObject, readObjectBytes } from "@/lib/file-storage";
 import { cleanValues, fieldsSchema, PREFILL_SOURCE_KEYS, type FormField, type PrefillSource } from "@/lib/form-fields";
 import { fillPdf, PdfFormError } from "@/lib/pdf-forms";
 import { customerDisplayName } from "@/lib/customers";
+import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 
 function templateFields(raw: Prisma.JsonValue): FormField[] {
   const parsed = fieldsSchema.safeParse(raw);
@@ -39,6 +40,7 @@ const saveSchema = z.object({
 /** Fills the template PDF with the values and saves it: a new form, or a new version of a saved one. */
 export async function saveFilledForm(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
   const staff = await requirePermission("workplace.use");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const { formId, expectedVersion, templateId, title } = parsed.data;
@@ -117,6 +119,7 @@ class VersionConflict extends Error {}
 /** Admins: deletes a saved form and every version's PDF. */
 export async function deleteFilledForm(input: unknown): Promise<ActionResult> {
   const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
   const parsed = z.object({ id: z.string().min(1) }).safeParse(input);
   if (!parsed.success) return fail("Form not found.");
   const form = await db.filledForm.findUnique({ where: { id: parsed.data.id }, include: { versions: { select: { storageKey: true } } } });
@@ -148,6 +151,7 @@ const templateSchema = z.object({
 /** Admins: renames the template and sets each field's label, prefill source, default answer and visibility. */
 export async function updateTemplate(input: unknown): Promise<ActionResult> {
   const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
   const parsed = templateSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const template = await db.formTemplate.findUnique({ where: { id: parsed.data.id } });
@@ -175,6 +179,7 @@ export async function updateTemplate(input: unknown): Promise<ActionResult> {
 /** Admins: hides a template from staff (saved forms stay), or brings it back. */
 export async function setTemplateArchived(input: unknown): Promise<ActionResult> {
   const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
   const parsed = z.object({ id: z.string().min(1), archived: z.boolean() }).safeParse(input);
   if (!parsed.success) return fail("Template not found.");
   const template = await db.formTemplate.update({ where: { id: parsed.data.id }, data: { archived: parsed.data.archived }, select: { name: true } }).catch(() => null);

@@ -5,6 +5,13 @@ import { getBusiness } from "./business-settings";
 import { db } from "./db";
 import { fieldsSchema, prefillValues, type FormField, type FormValues } from "./form-fields";
 
+export const WORKPLACE_OFF = "The Workplace is turned off. An admin can turn it on in Business settings.";
+
+/** The admin's on/off switch for the Workplace (Business settings → Staff tools). */
+export async function workplaceOn(): Promise<boolean> {
+  return (await getBusiness()).workplace;
+}
+
 export function parseFields(raw: Prisma.JsonValue): FormField[] {
   const parsed = fieldsSchema.safeParse(raw);
   return parsed.success ? parsed.data : [];

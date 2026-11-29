@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
+import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 import { logInput } from "@/lib/activity";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -20,6 +21,7 @@ const bodySchema = z.object({ password: z.string().max(200).optional() }).nullab
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const admin = await getStaffForApi();
   if (!admin || !can(admin.role, "workplace.templates")) return jsonError(403, "Only admins can add form templates.");
+  if (!(await workplaceOn())) return jsonError(403, WORKPLACE_OFF);
   const { id } = await params;
   const parsedBody = bodySchema.safeParse(await readJsonBody(request));
   const password = parsedBody.success ? (parsedBody.data?.password ?? "") : "";

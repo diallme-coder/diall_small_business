@@ -3,12 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { WorkplaceOff } from "@/components/workplace/WorkplaceOff";
 import { formatBusinessDateTime } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { can } from "@/lib/permissions";
 import { logView } from "@/lib/activity";
 import { cleanValues } from "@/lib/form-fields";
-import { currentPrefill, parseFields } from "@/lib/workplace";
+import { currentPrefill, parseFields, workplaceOn } from "@/lib/workplace";
 import { Card, Notice, PageHeader, buttonClass } from "@/components/ui";
 import { FormFiller } from "@/components/workplace/FormFiller";
 import { DeleteFormButton } from "@/components/workplace/DeleteFormButton";
@@ -19,6 +20,7 @@ export const dynamic = "force-dynamic";
 /** Option 2: open a saved form, update any of its information and save a new version. */
 export default async function SavedFormPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const staff = await requirePermission("workplace.use");
+  if (!(await workplaceOn())) return <WorkplaceOff canTurnOn={can(staff.role, "settings.manage")} />;
   const { id } = await params;
   const savedParam = (await searchParams).saved;
   const justSaved = typeof savedParam === "string" && savedParam !== "";

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
-import { parseFields } from "@/lib/workplace";
+import { WorkplaceOff } from "@/components/workplace/WorkplaceOff";
+import { can } from "@/lib/permissions";
+import { parseFields, workplaceOn } from "@/lib/workplace";
 import { Notice, PageHeader } from "@/components/ui";
 import { TemplateEditor } from "@/components/workplace/TemplateEditor";
 
@@ -11,7 +13,8 @@ export const metadata: Metadata = { title: "Form template" };
 export const dynamic = "force-dynamic";
 
 export default async function TemplatePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  await requirePermission("workplace.templates");
+  const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return <WorkplaceOff canTurnOn={can(admin.role, "settings.manage")} />;
   const { id } = await params;
   const isNew = (await searchParams).new === "1";
   const template = await db.formTemplate.findUnique({ where: { id } });

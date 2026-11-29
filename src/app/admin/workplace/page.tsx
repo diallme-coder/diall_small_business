@@ -3,10 +3,11 @@ import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { WorkplaceOff } from "@/components/workplace/WorkplaceOff";
 import { formatBusinessDateTime } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { can } from "@/lib/permissions";
-import { parseFields } from "@/lib/workplace";
+import { parseFields, workplaceOn } from "@/lib/workplace";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, TableWrap, buttonClass } from "@/components/ui";
 import { TemplateUploader } from "@/components/workplace/TemplateUploader";
 
@@ -17,6 +18,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 export default async function WorkplacePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const staff = await requirePermission("workplace.use");
+  if (!(await workplaceOn())) return <WorkplaceOff canTurnOn={can(staff.role, "settings.manage")} />;
   const isAdmin = can(staff.role, "workplace.templates");
   const params = await searchParams;
   const q = (first(params.q) ?? "").trim().slice(0, 100);

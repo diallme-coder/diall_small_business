@@ -106,3 +106,11 @@ test("characters the PDF font cannot draw are replaced, not fatal", async () => 
 test("a file that is not a PDF is refused clearly", async () => {
   await assert.rejects(readFormFields(new TextEncoder().encode("not a pdf")), PdfFormError);
 });
+
+test("the Workplace switch is on by default, including for settings saved before it existed", async () => {
+  const { DEFAULT_PROFILE, parseStoredProfile } = await import("../src/lib/business-profile");
+  assert.equal(DEFAULT_PROFILE.workplace, true);
+  const { workplace: _workplace, ...savedEarlier } = DEFAULT_PROFILE;
+  assert.equal(parseStoredProfile(savedEarlier)?.workplace, true);
+  assert.equal(parseStoredProfile({ ...DEFAULT_PROFILE, workplace: false })?.workplace, false);
+});

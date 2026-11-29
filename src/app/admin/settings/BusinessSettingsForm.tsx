@@ -115,6 +115,16 @@ export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: 
         </div>
       </Section>
 
+      <Section title="Staff tools" description="Tools used by staff and admins only. Turning one off hides it for everyone; nothing saved in it is deleted.">
+        <label className="flex items-start gap-3 text-ink">
+          <input type="checkbox" className="mt-1 size-5" checked={state.workplace} onChange={(e) => set("workplace", e.target.checked)} />
+          <span>
+            <span className={state.workplace ? "block font-semibold" : "block font-semibold text-ink-muted line-through"}>Workplace</span>
+            <span className="block text-sm text-ink-muted">Fill out PDF forms with customer details already in place, save them and update them later. When off, the Workplace tab disappears and its forms cannot be opened, filled or downloaded until it is turned back on.</span>
+          </span>
+        </label>
+      </Section>
+
       <Section title="Business name">
         <div className="grid gap-4 sm:grid-cols-2">
           {text("name", "Name shown on the website", state.name, (v) => set("name", v), { autoComplete: "organization" })}

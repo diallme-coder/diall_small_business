@@ -20,8 +20,8 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/dashboard", label: "My account", exact: true },
 ];
 
-/** Links the role can use; the pages check again on the server. */
-export function AdminNav({ role }: { role: Role }) {
-  const items = ADMIN_LINKS.filter((l) => !l.needs || can(role, l.needs)).map(({ needs: _needs, ...link }) => link);
+/** Links the role can use, minus staff tools an admin turned off; the pages check again on the server. */
+export function AdminNav({ role, workplace }: { role: Role; workplace: boolean }) {
+  const items = ADMIN_LINKS.filter((l) => (!l.needs || can(role, l.needs)) && (workplace || l.href !== "/admin/workplace")).map(({ needs: _needs, ...link }) => link);
   return <ShellNav area="Staff admin" items={items} />;
 }

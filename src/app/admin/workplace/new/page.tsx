@@ -3,9 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requirePermission } from "@/lib/auth";
+import { WorkplaceOff } from "@/components/workplace/WorkplaceOff";
+import { can } from "@/lib/permissions";
 import { customerDisplayName } from "@/lib/customers";
 import { formatBusinessDate } from "@/lib/business-time";
-import { currentPrefill, parseFields } from "@/lib/workplace";
+import { currentPrefill, parseFields, workplaceOn } from "@/lib/workplace";
 import { PageHeader } from "@/components/ui";
 import { FormFiller } from "@/components/workplace/FormFiller";
 
@@ -17,6 +19,7 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 /** Option 1: a new form, with the predefined information already filled in. */
 export default async function NewFormPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const staff = await requirePermission("workplace.use");
+  if (!(await workplaceOn())) return <WorkplaceOff canTurnOn={can(staff.role, "settings.manage")} />;
   const params = await searchParams;
   const templateId = first(params.template) ?? "";
   const customerId = first(params.customer) || null;
