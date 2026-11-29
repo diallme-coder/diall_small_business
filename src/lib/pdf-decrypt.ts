@@ -304,11 +304,12 @@ function makeHandler(encrypt: Extract<Value, { t: "dict" }>, firstId: Uint8Array
   const encryptMetadata = !(em?.t === "word" && em.v === "false");
 
   // Which cipher strings and streams use (V4/V5 name them through crypt filters).
-  let method: "rc4" | "aes128" | "aes256" | "none" = v === 5 ? "aes256" : "rc4";
-  let streamMethod = method;
+  type Method = "rc4" | "aes128" | "aes256" | "none";
+  let method: Method = v === 5 ? "aes256" : "rc4";
+  let streamMethod: Method = method;
   if (v >= 4) {
     const cf = e.get("CF");
-    const cfm = (filterName: string | undefined): typeof method => {
+    const cfm = (filterName: string | undefined): Method => {
       if (!filterName || filterName === "Identity") return "none";
       const f = cf?.t === "dict" ? cf.entries.get(filterName) : undefined;
       const m = f?.t === "dict" ? nameOf(f.entries.get("CFM")) : undefined;
@@ -350,7 +351,7 @@ function makeHandler(encrypt: Extract<Value, { t: "dict" }>, firstId: Uint8Array
       let ok = md5(padPassword(password));
       if (r >= 3) for (let i = 0; i < 50; i++) ok = md5(ok);
       const ownerKey = ok.slice(0, n);
-      let userPassword = o.slice(0, 32);
+      let userPassword: Uint8Array = o.slice(0, 32);
       if (r === 2) userPassword = rc4(ownerKey, userPassword);
       else for (let i = 19; i >= 0; i--) userPassword = rc4(ownerKey.map((b) => b ^ i), userPassword);
       key = keyFor(userPassword);
@@ -366,7 +367,7 @@ function makeHandler(encrypt: Extract<Value, { t: "dict" }>, firstId: Uint8Array
     const k = md5(key, Uint8Array.of(num & 0xff, (num >> 8) & 0xff, (num >> 16) & 0xff, gen & 0xff, (gen >> 8) & 0xff), aes ? latin1("sAlT") : new Uint8Array());
     return k.slice(0, Math.min(key.length + 5, 16));
   };
-  const run = (how: typeof method) => (num: number, gen: number, data: Uint8Array): Uint8Array => {
+  const run = (how: Method) => (num: number, gen: number, data: Uint8Array): Uint8Array => {
     if (how === "none" || data.length === 0) return data;
     if (how === "rc4") return rc4(objectKey(num, gen, false), data);
     if (data.length < 32 || data.length % 16) return data.length === 16 ? new Uint8Array() : data; // only an IV, or not AES data
@@ -402,7 +403,7 @@ export function decryptPdf(bytes: Uint8Array, password = ""): Uint8Array {
   const encrypt = encryptRef.t === "dict" ? encryptRef : encryptObject?.value;
   if (!encrypt || encrypt.t !== "dict") throw new PdfDecryptError("The PDF's lock settings could not be read.");
   const idValue = [...holders].reverse().find((d) => d.entries.has("ID"))?.entries.get("ID");
-  let firstId = new Uint8Array();
+  let firstId: Uint8Array = new Uint8Array();
   if (idValue?.t === "arr") {
     const s = new Scanner(bytes);
     const first = s.value(idValue.start + 1);
