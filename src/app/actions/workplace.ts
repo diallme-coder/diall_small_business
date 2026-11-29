@@ -9,15 +9,10 @@ import { requirePermission } from "@/lib/auth";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { logInput } from "@/lib/activity";
 import { deleteObject, putObject, readObjectBytes } from "@/lib/file-storage";
-import { cleanValues, fieldsSchema, PREFILL_SOURCE_KEYS, type FormField, type PrefillSource } from "@/lib/form-fields";
+import { cleanValues, PREFILL_SOURCE_KEYS, type PrefillSource } from "@/lib/form-fields";
 import { fillPdf, PdfFormError } from "@/lib/pdf-forms";
 import { customerDisplayName } from "@/lib/customers";
-import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
-
-function templateFields(raw: Prisma.JsonValue): FormField[] {
-  const parsed = fieldsSchema.safeParse(raw);
-  return parsed.success ? parsed.data : [];
-}
+import { filledFormStorageKey, parseFields, WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 
 function revalidateWorkplace(formId?: string) {
   revalidatePath("/admin/workplace");
@@ -36,6 +31,66 @@ const saveSchema = z.object({
   title: z.string().trim().min(1, "Give this form a title.").max(160),
   values: z.record(z.string(), z.union([z.string(), z.boolean()])),
 });
+type SaveInput = z.output<typeof saveSchema>;
+
+type SaveTarget = {
+  /** The saved form being updated, or null for a new one. */
+  existing: { id: string; templateId: string; version: number; customerId: string | null } | null;
+  template: { id: string; name: string; storageKey: string; fields: Prisma.JsonValue };
+  customer: { id: string; firstName: string; lastName: string } | null;
+};
+
+/** The form, template and customer a save is for, or the reason it cannot go ahead. */
+async function findSaveTarget(input: SaveInput): Promise<SaveTarget | string> {
+  const { formId, expectedVersion, templateId } = input;
+  const existing = formId ? await db.filledForm.findUnique({ where: { id: formId }, select: { id: true, templateId: true, version: true, customerId: true } }) : null;
+  if (formId && !existing) return "This form no longer exists.";
+  if (existing && expectedVersion && existing.version !== expectedVersion) {
+    return `Someone saved version ${existing.version} of this form while you were editing. Reload the page to see it, then make your changes again.`;
+  }
+
+  const template = await db.formTemplate.findUnique({ where: { id: existing?.templateId ?? templateId } });
+  if (!template || template.status !== "READY") return "This form template is not available.";
+  if (!existing && template.archived) return "This form template has been archived. Choose another one.";
+
+  // An update keeps the form's customer; a new form takes the one chosen.
+  const customerId = existing ? existing.customerId : input.customerId || null;
+  const customer = customerId ? await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, firstName: true, lastName: true } }) : null;
+  if (customerId && !customer && !existing) return "That customer no longer exists.";
+  return { existing, template, customer };
+}
+
+class VersionConflict extends Error {}
+
+/** Records the new version (and creates the form if it is new). Throws VersionConflict when another save won. */
+async function recordVersion(target: SaveTarget, row: { id: string; version: number; storageKey: string; title: string; values: Prisma.InputJsonObject; staffId: string }) {
+  const { existing, template, customer } = target;
+  await db.$transaction(async (tx) => {
+    if (existing) {
+      // Only the save that moves the version forward wins.
+      const { count } = await tx.filledForm.updateMany({
+        where: { id: existing.id, version: existing.version },
+        data: { title: row.title, values: row.values, version: row.version, storageKey: row.storageKey, updatedById: row.staffId },
+      });
+      if (count === 0) throw new VersionConflict();
+    } else {
+      await tx.filledForm.create({
+        data: {
+          id: row.id,
+          templateId: template.id,
+          customerId: customer?.id ?? null,
+          title: row.title,
+          values: row.values,
+          version: row.version,
+          storageKey: row.storageKey,
+          createdById: row.staffId,
+          updatedById: row.staffId,
+        },
+      });
+    }
+    await tx.filledFormVersion.create({ data: { filledFormId: row.id, version: row.version, storageKey: row.storageKey, values: row.values, savedById: row.staffId } });
+  });
+}
 
 /** Fills the template PDF with the values and saves it: a new form, or a new version of a saved one. */
 export async function saveFilledForm(input: unknown): Promise<ActionResult<{ id: string; version: number }>> {
@@ -43,27 +98,16 @@ export async function saveFilledForm(input: unknown): Promise<ActionResult<{ id:
   if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
   const parsed = saveSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
-  const { formId, expectedVersion, templateId, title } = parsed.data;
+  const target = await findSaveTarget(parsed.data);
+  if (typeof target === "string") return fail(target);
+  const { existing, template, customer } = target;
+  const { title } = parsed.data;
 
-  const existing = formId ? await db.filledForm.findUnique({ where: { id: formId }, select: { id: true, templateId: true, version: true, customerId: true } }) : null;
-  if (formId && !existing) return fail("This form no longer exists.");
-  if (existing && expectedVersion && existing.version !== expectedVersion) {
-    return fail(`Someone saved version ${existing.version} of this form while you were editing. Reload the page to see it, then make your changes again.`);
-  }
-
-  const template = await db.formTemplate.findUnique({ where: { id: existing?.templateId ?? templateId } });
-  if (!template || template.status !== "READY") return fail("This form template is not available.");
-  if (!existing && template.archived) return fail("This form template has been archived. Choose another one.");
-
-  const customerId = existing ? existing.customerId : parsed.data.customerId || null;
-  const customer = customerId ? await db.customer.findFirst({ where: { id: customerId, deletedAt: null }, select: { id: true, firstName: true, lastName: true } }) : null;
-  if (customerId && !customer && !existing) return fail("That customer no longer exists.");
-
-  const fields = templateFields(template.fields);
+  // Fill a fresh copy of the blank template, so every version is built the same way.
+  const fields = parseFields(template.fields);
   const values = cleanValues(fields, parsed.data.values);
   const blank = await readObjectBytes(template.storageKey);
   if (!blank) return fail("Could not open the blank form. Please try again.");
-
   let filled: Uint8Array;
   try {
     filled = await fillPdf(blank, fields, values);
@@ -73,26 +117,10 @@ export async function saveFilledForm(input: unknown): Promise<ActionResult<{ id:
 
   const id = existing?.id ?? randomUUID().replace(/-/g, "").slice(0, 25);
   const version = (existing?.version ?? 0) + 1;
-  const storageKey = `forms/filled/${id}/v${version}-${randomUUID()}.pdf`;
+  const storageKey = filledFormStorageKey(id, version);
   await putObject(storageKey, filled, "application/pdf");
-
-  const jsonValues = values as Prisma.InputJsonObject;
   try {
-    await db.$transaction(async (tx) => {
-      if (existing) {
-        // Only the save that moves the version forward wins; a parallel one is refused below.
-        const { count } = await tx.filledForm.updateMany({
-          where: { id: existing.id, version: existing.version },
-          data: { title, values: jsonValues, version, storageKey, updatedById: staff.id },
-        });
-        if (count === 0) throw new VersionConflict();
-      } else {
-        await tx.filledForm.create({
-          data: { id, templateId: template.id, customerId: customer?.id ?? null, title, values: jsonValues, version, storageKey, createdById: staff.id, updatedById: staff.id },
-        });
-      }
-      await tx.filledFormVersion.create({ data: { filledFormId: id, version, storageKey, values: jsonValues, savedById: staff.id } });
-    });
+    await recordVersion(target, { id, version, storageKey, title, values: values as Prisma.InputJsonObject, staffId: staff.id });
   } catch (error) {
     await deleteObject(storageKey).catch(() => undefined);
     if (error instanceof VersionConflict) return fail("Someone saved this form at the same moment. Reload the page and try again.");
@@ -113,8 +141,6 @@ export async function saveFilledForm(input: unknown): Promise<ActionResult<{ id:
   revalidateWorkplace(id);
   return ok({ id, version }, existing ? `Saved version ${version}.` : "Form saved.");
 }
-
-class VersionConflict extends Error {}
 
 /** Admins: deletes a saved form and every version's PDF. */
 export async function deleteFilledForm(input: unknown): Promise<ActionResult> {
@@ -159,7 +185,7 @@ export async function updateTemplate(input: unknown): Promise<ActionResult> {
 
   // Only settings change: the field list itself always comes from the PDF.
   const settings = new Map(parsed.data.fields.map((f) => [f.name, f]));
-  const fields = templateFields(template.fields).map((f) => {
+  const fields = parseFields(template.fields).map((f) => {
     const s = settings.get(f.name);
     if (!s) return f;
     const defaultValue = f.kind === "dropdown" || f.kind === "radio" ? (f.options.includes(s.defaultValue) ? s.defaultValue : "") : s.defaultValue.slice(0, f.maxLength ?? 500);

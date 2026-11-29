@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
-import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
+import { templateStorageKey, WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 import { presignUpload } from "@/lib/file-storage";
 import { jsonError, jsonResponse, readJsonBody } from "@/lib/http";
 import { can } from "@/lib/permissions";
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid request.");
   const body = parsed.data;
 
-  const storageKey = `forms/templates/${randomUUID()}.pdf`;
+  const storageKey = templateStorageKey();
   const template = await db.formTemplate.create({
     data: { name: body.name, description: body.description || null, storageKey, sizeBytes: body.sizeBytes, fields: [], createdById: admin.id },
     select: { id: true },

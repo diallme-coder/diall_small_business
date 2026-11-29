@@ -1,9 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
-import { WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
+import { templateStorageKey, WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 import { logInput } from "@/lib/activity";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { deleteObject, headObject, putObject, readObjectBytes } from "@/lib/file-storage";
 import { jsonError, jsonResponse, readJsonBody } from "@/lib/http";
@@ -57,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // A locked PDF is kept as its unlocked copy, so filling it never needs the password again.
   let storage = { storageKey: template.storageKey, sizeBytes: template.sizeBytes };
   if (unlocked.wasLocked) {
-    const storageKey = `forms/templates/${randomUUID()}.pdf`;
+    const storageKey = templateStorageKey();
     await putObject(storageKey, unlocked.bytes, "application/pdf");
     await deleteObject(template.storageKey).catch(() => undefined);
     storage = { storageKey, sizeBytes: unlocked.bytes.length };

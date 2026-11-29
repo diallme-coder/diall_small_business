@@ -8,8 +8,7 @@ import { formatBusinessDateTime } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { can } from "@/lib/permissions";
 import { logView } from "@/lib/activity";
-import { cleanValues } from "@/lib/form-fields";
-import { currentPrefill, parseFields, workplaceOn } from "@/lib/workplace";
+import { currentPrefill, parseFields, savedFormValues, staffEmailLookup, workplaceOn } from "@/lib/workplace";
 import { Card, Notice, PageHeader, buttonClass } from "@/components/ui";
 import { FormFiller } from "@/components/workplace/FormFiller";
 import { DeleteFormButton } from "@/components/workplace/DeleteFormButton";
@@ -37,11 +36,8 @@ export default async function SavedFormPage({ params, searchParams }: { params: 
 
   const fields = parseFields(form.template.fields);
   const prefill = await currentPrefill(fields, form.customerId, staff.email);
-  const saved = (form.values && typeof form.values === "object" && !Array.isArray(form.values) ? form.values : {}) as Record<string, unknown>;
-  // Fields added to the template after this form was saved start from their prefill.
-  const values = cleanValues(fields, { ...prefill, ...saved });
-  const savers = await db.user.findMany({ where: { id: { in: [...new Set(form.versions.map((v) => v.savedById))] } }, select: { id: true, email: true } });
-  const saverEmail = (uid: string) => savers.find((s) => s.id === uid)?.email ?? "a former staff member";
+  const values = savedFormValues(fields, form.values, prefill);
+  const saverEmail = await staffEmailLookup(form.versions.map((v) => v.savedById));
 
   return (
     <div className="space-y-6">

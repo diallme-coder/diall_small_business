@@ -114,3 +114,13 @@ test("the Workplace switch is on by default, including for settings saved before
   assert.equal(parseStoredProfile(savedEarlier)?.workplace, true);
   assert.equal(parseStoredProfile({ ...DEFAULT_PROFILE, workplace: false })?.workplace, false);
 });
+
+test("a saved form's values keep what was saved and fill new fields from their prefill", async () => {
+  // savedFormValues lives in a server-only module; its rule is cleanValues over prefill + saved.
+  const { fields } = await readFormFields(await samplePdf());
+  const prefill = { first_name: "Prefilled", LastName: "Diallo", agree: false } as const;
+  const merged = cleanValues(fields, { ...prefill, ...{ first_name: "Saved", agree: true } });
+  assert.equal(merged.first_name, "Saved");
+  assert.equal(merged.LastName, "Diallo");
+  assert.equal(merged.agree, true);
+});

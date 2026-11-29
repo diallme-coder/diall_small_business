@@ -7,7 +7,7 @@ import { WorkplaceOff } from "@/components/workplace/WorkplaceOff";
 import { formatBusinessDateTime } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { can } from "@/lib/permissions";
-import { parseFields, workplaceOn } from "@/lib/workplace";
+import { parseFields, staffEmailLookup, workplaceOn } from "@/lib/workplace";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Select, TableWrap, buttonClass } from "@/components/ui";
 import { TemplateUploader } from "@/components/workplace/TemplateUploader";
 
@@ -52,8 +52,7 @@ export default async function WorkplacePage({ searchParams }: { searchParams: Pr
     }),
     db.customer.findMany({ where: { deletedAt: null }, orderBy: [{ lastName: "asc" }, { firstName: "asc" }], take: 500, select: { id: true, firstName: true, lastName: true, email: true } }),
   ]);
-  const editors = await db.user.findMany({ where: { id: { in: [...new Set(forms.map((f) => f.updatedById))] } }, select: { id: true, email: true } });
-  const editorEmail = (id: string) => editors.find((e) => e.id === id)?.email ?? "a former staff member";
+  const editorEmail = await staffEmailLookup(forms.map((f) => f.updatedById));
 
   return (
     <div className="space-y-8">
