@@ -1,7 +1,9 @@
+import type { Role } from "@prisma/client";
+import { can, type Permission } from "@/lib/permissions";
 import { ShellNav } from "./ShellNav";
 import type { NavItem } from "./NavLinks";
 
-const ADMIN_LINKS: NavItem[] = [
+const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin", label: "Reports", exact: true },
   { href: "/admin/customers", label: "Customers" },
   { href: "/admin/appointments", label: "Appointments" },
@@ -9,9 +11,14 @@ const ADMIN_LINKS: NavItem[] = [
   { href: "/admin/shipping", label: "Shipping" },
   { href: "/admin/billing", label: "Billing" },
   { href: "/admin/inbox", label: "Inbox" },
-  { href: "/admin/settings", label: "Business settings" },
+  { href: "/admin/images", label: "Image library", needs: "images.manage" },
+  { href: "/admin/users", label: "Users & roles", needs: "users.manageRoles" },
+  { href: "/admin/settings", label: "Business settings", needs: "settings.manage" },
+  { href: "/dashboard", label: "My account", exact: true },
 ];
 
-export function AdminNav() {
-  return <ShellNav area="Staff admin" items={ADMIN_LINKS} />;
+/** Links the role can use; the pages check again on the server. */
+export function AdminNav({ role }: { role: Role }) {
+  const items = ADMIN_LINKS.filter((l) => !l.needs || can(role, l.needs)).map(({ needs: _needs, ...link }) => link);
+  return <ShellNav area="Staff admin" items={items} />;
 }

@@ -72,3 +72,9 @@ View appointments · View invoices · Download receipts · Upload documents · C
 - Google Reviews: a "Read our reviews / Leave a review on Google" call-to-action using `BUSINESS.googleReviewsUrl`; no scraped or invented reviews. Testimonials render only real entries from `TESTIMONIALS` (hidden while empty).
 - Documents: private Vercel Blob store, presigned upload URLs, downloads streamed only after an access check, audit log.
 - Build happens on the owner's computer; this workspace cannot install packages.
+
+### Roles and image library (added 2026-11-29)
+- Roles: **User** (stored as `CUSTOMER`, any signed-in person), **Staff** (the counter: customers, appointments, shipping, billing, inbox) and **Admin** (everything, plus the image library, business settings and user roles). The rules live in `src/lib/permissions.ts`; every page and action checks them on the server with `requirePermission`.
+- Admin → Users & roles changes a person's role. Nobody can change their own role, the last admin cannot be demoted, and emails in `ADMIN_EMAILS` stay admins.
+- Image library: only admins upload (JPG, PNG, WebP, up to 10 MB, checked by file signature), edit, delete, categorize, order and review images. New uploads wait for review; only approved images are visible to users. Rejecting needs a reason.
+- Users browse approved images in My account → Image library, search by title, description or tag, filter by category, and select images into “My selection”. Images are served only to signed-in people from the private store.

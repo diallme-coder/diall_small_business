@@ -6,12 +6,13 @@ import type { Role, User } from "@prisma/client";
 import { db } from "./db";
 import { adminEmails } from "./env";
 import { isUniqueViolation } from "./prisma-errors";
+import { can, type Permission } from "./permissions";
 
 export type AppUser = User;
 
 type ClerkIdentity = { clerkId: string; email: string; firstName: string; lastName: string };
 
-function isAdminEmail(email: string): boolean {
+export function isAdminEmail(email: string): boolean {
   return adminEmails().includes(email.toLowerCase());
 }
 
@@ -137,6 +138,18 @@ const hasTwoFactor = cache(async (): Promise<boolean> => {
 
 export async function requireAdmin(): Promise<AppUser> {
   const user = await requireStaff();
-  if (user.role !== "ADMIN") redirect("/admin");
+  if (!can(user.role, "settings.manage")) redirect("/admin");
+  return user;
+}
+
+/**
+ * Signed in, with the permission (src/lib/permissions.ts). Anything users cannot do themselves
+ * touches the staff area, so it also needs two-step sign-in, as requireStaff does.
+ */
+export async function requirePermission(permission: Permission): Promise<AppUser> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/sign-in");
+  if (!can(user.role, permission)) redirect(isStaff(user) ? "/admin" : "/dashboard");
+  if (!can("CUSTOMER", permission) && staffMfaRequired() && !(await hasTwoFactor())) redirect("/staff-mfa");
   return user;
 }

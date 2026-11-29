@@ -4,6 +4,7 @@ import type {
   AppointmentStatus,
   DocumentCategory,
   DocumentStatus,
+  ImageStatus,
   InvoiceStatus,
   LineKind,
   MessageStatus,
@@ -104,4 +105,11 @@ export const LINE_KIND: Record<LineKind, LabelDisplay> = {
   NOTARY: { label: "Notary" },
   PRINTING: { label: "Printing" },
   OTHER: { label: "Other" },
+};
+
+export const IMAGE_STATUS: Record<ImageStatus, StatusDisplay> = {
+  UPLOADING: { label: "Uploading", tone: "neutral" },
+  PENDING: { label: "Waiting for review", tone: "warning" },
+  APPROVED: { label: "Approved", tone: "success" },
+  REJECTED: { label: "Rejected", tone: "danger" },
 };

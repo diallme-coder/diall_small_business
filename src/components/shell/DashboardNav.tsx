@@ -7,6 +7,7 @@ const CUSTOMER_LINKS: NavItem[] = [
   { href: "/dashboard/documents", label: "Documents" },
   { href: "/dashboard/invoices", label: "Invoices & receipts" },
   { href: "/dashboard/shipments", label: "Shipments" },
+  { href: "/dashboard/images", label: "Image library" },
 ];
 
 export function DashboardNav({ showAdminLink = false }: { showAdminLink?: boolean }) {

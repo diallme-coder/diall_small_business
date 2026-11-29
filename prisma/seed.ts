@@ -154,6 +154,14 @@ async function seedInbox() {
   });
 }
 
+// Categories only: images need a real file in storage, so admins upload them.
+async function seedImageCategories() {
+  const names = ["Office", "Tax season", "Shipping", "Community"];
+  for (const [i, name] of names.entries()) {
+    await db.imageCategory.upsert({ where: { name }, create: { name, sortOrder: i + 1 }, update: {} });
+  }
+}
+
 async function main() {
   await seedCustomers();
   const staff = await seedStaffUser();
@@ -162,6 +170,7 @@ async function main() {
   await seedShipments(staff.id);
   for (const invoice of INVOICES) await seedInvoice(invoice, staff.id);
   await seedInbox();
+  await seedImageCategories();
   console.log("Seeded sample data: 3 customers, appointments, returns, shipments, invoices, inbox.");
 }
 
