@@ -36,7 +36,11 @@ type Props = {
 export function ChatMessages({ messages, mine, labels, onOption, optionsDisabled }: Props) {
   const end = useRef<HTMLDivElement>(null);
   const count = messages.length;
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [count]);
+  // Braces matter: newer Chrome returns a Promise from scrollIntoView, and React treats any value an
+  // effect returns as its cleanup function, which crashed the page.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [count]);
   // Buttons belong to the newest assistant message, and only until the user writes again.
   const lastUser = messages.findLastIndex((m) => m.sender === "USER");
   const lastBot = messages.findLastIndex((m) => m.sender === "BOT");
