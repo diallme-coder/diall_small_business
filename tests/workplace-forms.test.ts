@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
-import { cleanValues, fieldsByPage, guessSource, labelFromFieldName, prefillValues, type FormField } from "../src/lib/form-fields";
+import { cleanValues, fieldsByPage, guessSource, labelFromFieldName, prefillValues, refineGuesses, type FieldKind, type FormField } from "../src/lib/form-fields";
 import { fillPdf, PdfFormError, readFormFields } from "../src/lib/pdf-forms";
 import { can } from "../src/lib/permissions";
 
@@ -123,4 +123,44 @@ test("a saved form's values keep what was saved and fill new fields from their p
   assert.equal(merged.first_name, "Saved");
   assert.equal(merged.LastName, "Diallo");
   assert.equal(merged.agree, true);
+});
+
+test("government-form field names get readable labels", () => {
+  assert.equal(labelFromFieldName("form1[0].Page1[0].Line1a_FamilyName[0]"), "Line 1a family name");
+  assert.equal(labelFromFieldName("form1[0].Page2[0].Pt2Line7_CityOrTown[0]"), "Part 2 line 7 city or town");
+  assert.equal(labelFromFieldName("topmostSubform[0].Page1[0].f1_01[0]"), "F1 01");
+});
+
+test("on long forms only the customer's own fields are prefilled (USCIS I-765 names)", () => {
+  const field = (name: string, kind: FieldKind = "text"): FormField => {
+    const label = labelFromFieldName(name);
+    return { name, kind, label, options: [], multiline: false, maxLength: null, page: 1, source: guessSource(name, kind), defaultValue: "", hidden: false };
+  };
+  const refined = refineGuesses([
+    field("form1[0].#pageSet[0].Page1[0].PDF417BarCode1[0]"),
+    field("form1[0].Page1[0].Line1a_FamilyName[0]"),
+    field("form1[0].Page1[0].Line1b_GivenName[0]"),
+    field("form1[0].Page1[0].Part1_Checkbox[0]", "checkbox"),
+    field("form1[0].Page1[0].Part1_Checkbox[1]", "checkbox"),
+    field("form1[0].Page1[0].Line2a_FamilyName[0]"),
+    field("form1[0].Page4[0].Pt3Line3_DaytimePhoneNumber1[0]"),
+    field("form1[0].Page5[0].Pt4Line1a_InterpreterFamilyName[0]"),
+    field("form1[0].Page5[0].Pt4Line4_InterpreterDaytimeTelephone[0]"),
+    field("form1[0].Page5[0].Pt5Line1b_PreparerGivenName[0]"),
+    field("form1[0].Page5[0].Pt5Line4_DaytimePhoneNumber1[0]"),
+    field("form1[0].Page5[0].Pt5Line6_Email[0]"),
+  ]);
+  const by = (part: string) => refined.find((f) => f.name.includes(part))!;
+  assert.equal(by("PDF417").hidden, true);
+  assert.equal(by("Line1a_Family").source, "customer.lastName");
+  assert.equal(by("Line1b_Given").source, "customer.firstName");
+  assert.equal(by("Line2a_Family").source, "", "other names used are not the customer's name");
+  assert.equal(by("Pt3Line3").source, "customer.phone");
+  assert.equal(by("InterpreterFamily").source, "");
+  assert.equal(by("InterpreterDaytime").source, "");
+  assert.equal(by("PreparerGiven").source, "");
+  assert.equal(by("Pt5Line4").source, "", "a second phone field is someone else's (here the preparer's)");
+  assert.equal(by("Pt5Line6").source, "customer.email", "the first email field is the customer's");
+  assert.equal(by("Part1_Checkbox[0]").label, "Part 1 checkbox (1 of 2)");
+  assert.equal(by("Part1_Checkbox[1]").label, "Part 1 checkbox (2 of 2)");
 });

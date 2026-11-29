@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Card, Field, Input, Notice } from "@/components/ui";
+import { Button, Field, Input, Notice } from "@/components/ui";
 import { postJson } from "@/lib/fetch-json";
 import { MAX_UPLOAD_BYTES } from "@/lib/upload-rules";
 
@@ -58,35 +58,37 @@ export function TemplateUploader() {
   }
 
   return (
-    <Card>
-      <h2 className="text-lg font-bold text-ink">Add a form template</h2>
-      <p className="mt-1 text-sm text-ink-muted">Upload a fillable PDF (one with form fields, like most IRS, USCIS and state forms; locked ones are unlocked automatically). Its fields are found automatically; then you choose labels and what fills in ahead of time.</p>
-      <form onSubmit={submit} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Field id="tpl-name" label="Form name" hint="For example: IRS Form W-7, Client intake">
-          <Input id="tpl-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
-        </Field>
-        <Field id="tpl-desc" label="Short description (optional)">
-          <Input id="tpl-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
-        </Field>
-        <Field id="tpl-password" label="PDF password (optional)" hint="Only if the PDF asks for a password to open. Locked forms that open without one, like most IRS and USCIS forms, unlock on their own. The password is used once and never saved.">
-          <Input id="tpl-password" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
-        </Field>
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <input ref={fileInput} type="file" accept="application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-          <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()} disabled={progress !== null}>
-            Choose PDF
-          </Button>
-          <span className="text-sm text-ink-muted">{file ? file.name : "No file chosen"}</span>
-          <Button type="submit" disabled={progress !== null || !file}>
-            {progress !== null ? (progress < 100 ? `Uploading ${progress}%` : "Reading the fields…") : "Add template"}
-          </Button>
+    <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+      <p className="text-sm text-ink-muted sm:col-span-2">
+        Upload a fillable PDF (one with form fields, like most IRS, USCIS and state forms). Locked forms are unlocked automatically, and the fields are found for
+        you; then you check the labels and what fills in ahead of time.
+      </p>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <input ref={fileInput} type="file" accept="application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <Button type="button" variant="secondary" onClick={() => fileInput.current?.click()} disabled={progress !== null}>
+          {file ? "Choose another PDF" : "Choose PDF"}
+        </Button>
+        <span className="text-sm text-ink-muted">{file ? file.name : "No file chosen"}</span>
+      </div>
+      <Field id="tpl-name" label="Form name (optional)" hint="Leave empty to use the file name. For example: IRS Form W-7">
+        <Input id="tpl-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={file ? file.name.replace(/\.pdf$/i, "") : undefined} />
+      </Field>
+      <Field id="tpl-desc" label="Short description (optional)" hint="Shown to staff when they choose a form.">
+        <Input id="tpl-desc" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} />
+      </Field>
+      <Field id="tpl-password" label="PDF password (optional)" hint="Only if the PDF asks for a password to open. It is used once and never saved.">
+        <Input id="tpl-password" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={200} />
+      </Field>
+      <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+        <Button type="submit" disabled={progress !== null || !file}>
+          {progress !== null ? (progress < 100 ? `Uploading ${progress}%` : "Reading the fields…") : "Add template"}
+        </Button>
+      </div>
+      {error && (
+        <div className="sm:col-span-2">
+          <Notice tone="danger">{error}</Notice>
         </div>
-        {error && (
-          <div className="sm:col-span-2">
-            <Notice tone="danger">{error}</Notice>
-          </div>
-        )}
-      </form>
-    </Card>
+      )}
+    </form>
   );
 }

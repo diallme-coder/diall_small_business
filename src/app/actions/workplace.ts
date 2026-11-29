@@ -10,7 +10,7 @@ import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { logInput } from "@/lib/activity";
 import { deleteObject, putObject, readObjectBytes } from "@/lib/file-storage";
 import { cleanValues, PREFILL_SOURCE_KEYS, type PrefillSource } from "@/lib/form-fields";
-import { fillPdf, PdfFormError } from "@/lib/pdf-forms";
+import { fillPdf, PdfFormError, readFormFields } from "@/lib/pdf-forms";
 import { customerDisplayName } from "@/lib/customers";
 import { filledFormStorageKey, parseFields, WORKPLACE_OFF, workplaceOn } from "@/lib/workplace";
 
@@ -214,4 +214,30 @@ export async function setTemplateArchived(input: unknown): Promise<ActionResult>
   revalidatePath(`/admin/workplace/templates/${parsed.data.id}`);
   revalidateWorkplace();
   return ok(undefined, parsed.data.archived ? "Template archived. Staff no longer see it." : "Template restored.");
+}
+
+/**
+ * Admins: reads the template's PDF again and replaces its field settings with fresh first guesses
+ * (labels, prefill sources, hidden barcodes). For templates added before the guesses improved.
+ */
+export async function redetectTemplateFields(input: unknown): Promise<ActionResult<{ fields: number }>> {
+  const admin = await requirePermission("workplace.templates");
+  if (!(await workplaceOn())) return fail(WORKPLACE_OFF);
+  const parsed = z.object({ id: z.string().min(1) }).safeParse(input);
+  if (!parsed.success) return fail("Template not found.");
+  const template = await db.formTemplate.findUnique({ where: { id: parsed.data.id } });
+  if (!template || template.status !== "READY") return fail("Template not found.");
+  const bytes = await readObjectBytes(template.storageKey);
+  if (!bytes) return fail("Could not open the template's PDF. Please try again.");
+  let read;
+  try {
+    read = await readFormFields(bytes);
+  } catch (error) {
+    return fail(error instanceof PdfFormError ? error.message : "This PDF could not be read.");
+  }
+  await db.formTemplate.update({ where: { id: template.id }, data: { fields: read.fields as unknown as Prisma.InputJsonArray, pageCount: read.pageCount } });
+  await logInput(admin, "workplace", "template.updated", `Detected the fields of the form template "${template.name}" again (${read.fields.length} fields)`, { type: "template", id: template.id });
+  revalidatePath(`/admin/workplace/templates/${template.id}`);
+  revalidateWorkplace();
+  return ok({ fields: read.fields.length }, `Fields detected again: ${read.fields.length} found. Check the labels and prefills below.`);
 }

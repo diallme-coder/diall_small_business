@@ -44,12 +44,20 @@ export const fieldSchema = z.object({
 export type FormField = z.infer<typeof fieldSchema>;
 export const fieldsSchema = z.array(fieldSchema).max(500);
 
-/** "topmostSubform[0].Page1[0].f1_01[0]" → "F1 01"; "first_name" → "First name". */
+/** "topmostSubform[0].Page1[0].f1_01[0]" → "F1 01"; "first_name" → "First name"; "Pt2Line7_CityOrTown" → "Part 2 line 7 city or town". */
 export function labelFromFieldName(name: string): string {
   const last = name.split(".").at(-1) ?? name;
-  const words = last.replace(/\[\d+\]/g, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = last
+    .replace(/\[\d+\]/g, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/(\d)([a-zA-Z]{3,})/g, "$1 $2") // "2line" → "2 line"
+    .replace(/([a-zA-Z]{2,})(\d)/g, "$1 $2") // "Line1a" → "Line 1a" ("f1" stays)
+    .replace(/[_\-.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!words) return name.slice(0, 120);
-  return (words[0]!.toUpperCase() + words.slice(1).toLowerCase()).slice(0, 120);
+  const sentence = words[0]!.toUpperCase() + words.slice(1).toLowerCase();
+  return sentence.replace(/^Pt (?=\d)/, "Part ").slice(0, 120);
 }
 
 /** A first guess at where a field's value comes from, from its name. Admins can change it. */
@@ -70,6 +78,41 @@ export function guessSource(name: string, kind: FieldKind): PrefillSource {
   if (has("street", "address")) return "customer.address";
   if (n.trim() === "date" || has("todays date", "today", "date signed", "signature date")) return "today";
   return "";
+}
+
+/**
+ * Second pass over a whole form's first guesses, in reading order. Long government forms repeat the same
+ * kinds of fields for other people, so only the first one is the customer's:
+ * - a customer detail fills only the first field that asks for it ("other names used" stays empty);
+ * - interpreter fields are never filled; the preparer's phone, email and address are the business's;
+ * - barcode fields are hidden; labels that repeat are numbered ("Part 1 checkbox (2 of 3)").
+ */
+export function refineGuesses(fields: FormField[]): FormField[] {
+  const used = new Set<PrefillSource>();
+  const refined = fields.map((f) => {
+    const n = f.label.toLowerCase();
+    if (/bar ?code|pdf ?417/.test(n)) return { ...f, source: "" as const, hidden: true };
+    let source = f.source;
+    if (/interpreter/.test(n)) source = "";
+    else if (/preparer/.test(n)) {
+      source =
+        source === "customer.phone" ? "business.phone" : source === "customer.email" ? "business.email" : source === "customer.address" ? "business.address" : "";
+    } else if (source.startsWith("customer.")) {
+      if (used.has(source)) source = "";
+      else used.add(source);
+    }
+    return { ...f, source };
+  });
+  const totals = new Map<string, number>();
+  for (const f of refined) totals.set(f.label, (totals.get(f.label) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return refined.map((f) => {
+    const total = totals.get(f.label)!;
+    if (total < 2) return f;
+    const nth = (seen.get(f.label) ?? 0) + 1;
+    seen.set(f.label, nth);
+    return { ...f, label: `${f.label} (${nth} of ${total})`.slice(0, 120) };
+  });
 }
 
 export type PrefillData = {

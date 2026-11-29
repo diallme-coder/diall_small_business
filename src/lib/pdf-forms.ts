@@ -12,7 +12,7 @@ import {
   type PDFFont,
 } from "pdf-lib";
 import { decryptPdf, PdfDecryptError, PdfPasswordError } from "./pdf-decrypt";
-import { guessSource, labelFromFieldName, type FieldKind, type FormField, type FormValues } from "./form-fields";
+import { guessSource, labelFromFieldName, refineGuesses, type FieldKind, type FormField, type FormValues } from "./form-fields";
 
 export class PdfFormError extends Error {}
 
@@ -96,7 +96,7 @@ export async function readFormFields(bytes: Uint8Array): Promise<{ fields: FormF
   }
   // Reading order: by page, keeping the PDF's own order within a page.
   fields.sort((a, b) => (a.page ?? 9999) - (b.page ?? 9999));
-  return { fields: fields.slice(0, 500), pageCount: pdf.getPageCount() };
+  return { fields: refineGuesses(fields.slice(0, 500)), pageCount: pdf.getPageCount() };
 }
 
 /** Characters the standard font cannot draw become their plain letter ("ł" → "l") or "?". Line breaks stay. */
