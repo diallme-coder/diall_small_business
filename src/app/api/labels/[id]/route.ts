@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { logInput, logOutput } from "@/lib/activity";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 import { getBusiness } from "@/lib/business-settings";
 import { formatBusinessDate } from "@/lib/business-time";
@@ -20,6 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!shipment) return jsonError(404, "Shipment not found.");
 
   const business = await getBusiness();
+  await logOutput(user, "shipping", "label.printed", `Printed the label for shipment ${shipment.trackingNumber}`, { type: "shipment", id: shipment.id });
   const pdf = await buildLabelPdf({
     business: { name: business.name, phone: business.phone },
     routeText: shipment.direction === "US_TO_NIGER" ? "UNITED STATES  >>  NIGER" : "NIGER  >>  UNITED STATES",

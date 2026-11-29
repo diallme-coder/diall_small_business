@@ -7,6 +7,7 @@ import { db } from "./db";
 import { adminEmails } from "./env";
 import { isUniqueViolation } from "./prisma-errors";
 import { can, type Permission } from "./permissions";
+import { logActivity } from "./activity";
 
 export type AppUser = User;
 
@@ -72,7 +73,9 @@ async function createUserOrFindWinner(identity: ClerkIdentity, role: Role): Prom
  */
 async function promoteIfListedAdmin(user: AppUser): Promise<AppUser> {
   if (user.role === "ADMIN" || !isAdminEmail(user.email)) return user;
-  return db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+  const promoted = await db.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+  await logActivity({ actor: "system", kind: "input", area: "users", action: "user.promoted_by_setting", summary: `${user.email} became Admin (listed in ADMIN_EMAILS)`, target: { type: "user", id: user.id } });
+  return promoted;
 }
 
 /**
@@ -83,16 +86,35 @@ async function promoteIfListedAdmin(user: AppUser): Promise<AppUser> {
  * Returns null when nobody is signed in.
  */
 export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
-  const { userId: clerkId } = await auth();
+  const { userId: clerkId, sessionId } = await auth();
   if (!clerkId) return null;
 
   const existing = await db.user.findUnique({ where: { clerkId } });
-  if (existing) return promoteIfListedAdmin(existing);
+  if (existing) return noteSignIn(await promoteIfListedAdmin(existing), sessionId, false);
 
   const identity = await verifiedClerkIdentity(clerkId);
   if (!identity) return null;
-  return createUserOrFindWinner(identity, isAdminEmail(identity.email) ? "ADMIN" : "CUSTOMER");
+  const created = await createUserOrFindWinner(identity, isAdminEmail(identity.email) ? "ADMIN" : "CUSTOMER");
+  return noteSignIn(created, sessionId, true);
 });
+
+/** Records each new sign-in (a Clerk session not seen before) once in the activity history. */
+async function noteSignIn(user: AppUser, sessionId: string | null | undefined, isNew: boolean): Promise<AppUser> {
+  if (!sessionId || user.lastSessionId === sessionId) return user;
+  // Only the request that moves lastSessionId records the event, so parallel requests log it once.
+  const { count } = await db.user.updateMany({ where: { id: user.id, OR: [{ lastSessionId: null }, { lastSessionId: { not: sessionId } }] }, data: { lastSessionId: sessionId } });
+  if (count === 1) {
+    await logActivity({
+      actor: user,
+      kind: "access",
+      area: "account",
+      action: isNew ? "account.created" : "account.signed_in",
+      summary: isNew ? `Created an account and signed in (${user.email})` : `Signed in (${user.email})`,
+      target: { type: "user", id: user.id },
+    });
+  }
+  return { ...user, lastSessionId: sessionId };
+}
 
 /** For pages and server actions that require a signed-in customer with an active customer record. */
 export async function requireUser(): Promise<AppUser & { customerId: string }> {

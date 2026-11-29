@@ -10,6 +10,8 @@ import { expireCheckoutSession, settleInvoice } from "@/lib/billing-db";
 import { db } from "@/lib/db";
 import { nextNumber } from "@/lib/numbering";
 import { isUniqueViolation } from "@/lib/prisma-errors";
+import { logInput } from "@/lib/activity";
+import { formatCents } from "@/lib/money";
 
 const MAX_UNIT_CENTS = 1_000_000; // $10,000 per unit
 const MAX_INVOICE_CENTS = 10_000_000; // $100,000 per invoice
@@ -67,12 +69,20 @@ export async function createInvoiceAction(raw: unknown): Promise<ActionResult<{ 
     throw error;
   }
 
+  await logInput(
+    staff,
+    "billing",
+    "invoice.created",
+    `Created invoice ${invoice.number} for ${formatCents(totalCents)}${settlement === "SEND" ? " (sent to pay online)" : ` and recorded payment (${settlement === "CASH" ? "cash" : "card in store"})`}`,
+    { type: "invoice", id: invoice.id },
+    { lines: items.length },
+  );
   revalidateBilling(invoice.id);
   return ok({ id: invoice.id }, settlement === "SEND" ? "Invoice sent to the customer's dashboard." : "Invoice created and payment recorded.");
 }
 
 export async function recordInStorePaymentAction(raw: unknown): Promise<ActionResult<{ receiptId: string }>> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = paymentSchema.safeParse(raw);
   if (!parsed.success) return fromZodError(parsed.error);
   const { invoiceId, method } = parsed.data;
@@ -88,12 +98,13 @@ export async function recordInStorePaymentAction(raw: unknown): Promise<ActionRe
   if (!receipt) return fail("Only open invoices can be marked paid.");
 
   await expireCheckoutSession(before?.stripeCheckoutSessionId ?? null);
+  await logInput(staff, "billing", "invoice.paid_in_store", `Recorded an in-store payment (${method === "CASH" ? "cash" : "card"}) and issued a receipt`, { type: "invoice", id: invoiceId });
   revalidateBilling(invoiceId);
   return ok({ receiptId: receipt.id }, "Payment recorded and receipt issued.");
 }
 
 export async function voidInvoiceAction(raw: unknown): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = invoiceIdSchema.safeParse(raw);
   if (!parsed.success) return fromZodError(parsed.error);
   const { invoiceId } = parsed.data;
@@ -103,6 +114,7 @@ export async function voidInvoiceAction(raw: unknown): Promise<ActionResult> {
   if (voided.count === 0) return fail("Only open invoices can be voided.");
 
   await expireCheckoutSession(before?.stripeCheckoutSessionId ?? null);
+  await logInput(staff, "billing", "invoice.voided", "Voided an invoice", { type: "invoice", id: invoiceId });
   revalidateBilling(invoiceId);
   return ok(undefined, "Invoice voided.");
 }

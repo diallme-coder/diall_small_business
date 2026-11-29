@@ -1,3 +1,4 @@
+import { logInput } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { toMessageView } from "@/lib/chat";
@@ -32,6 +33,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   // Dated now, so clients polling since an earlier time still pick it up.
   const now = new Date();
   const ready = await db.chatMessage.update({ where: { id }, data: { fileStatus: "READY", createdAt: now } });
+  await logInput(user, "chat", "chat.file_sent", `Sent the file "${message.fileName}" in a chat`, { type: "chat", id: message.conversationId });
   await db.chatConversation.update({
     where: { id: message.conversationId },
     data: message.sender === "USER" ? { lastUserMessageAt: now } : { lastStaffMessageAt: now },

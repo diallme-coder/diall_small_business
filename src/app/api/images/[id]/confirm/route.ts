@@ -1,3 +1,4 @@
+import { logInput } from "@/lib/activity";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
@@ -33,7 +34,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return jsonError(422, "That file is not a real JPG, PNG or WebP image, so it was discarded.");
   }
 
-  await db.libraryImage.updateMany({ where: { id, status: "UPLOADING" }, data: { status: "PENDING" } });
+  const { count } = await db.libraryImage.updateMany({ where: { id, status: "UPLOADING" }, data: { status: "PENDING" } });
+  if (count === 1) await logInput(user, "images", "image.uploaded", `Uploaded image "${image.title}" (waiting for review)`, { type: "image", id });
   revalidatePath("/admin/images");
   return jsonResponse({ status: "PENDING" });
 }

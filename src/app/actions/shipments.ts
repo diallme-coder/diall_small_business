@@ -11,6 +11,10 @@ import { getBusiness } from "@/lib/business-settings";
 import { defaultLocation, generateTrackingNumber, MAX_WEIGHT_LB, shippingPriceCents } from "@/lib/niger-shipping";
 import { sendShipmentUpdateEmail } from "@/lib/shipment-email";
 import { dollarsToCents, nullableText, optionalText } from "@/lib/validation";
+import { logInput } from "@/lib/activity";
+import { formatCents } from "@/lib/money";
+import { DIRECTION_LABEL } from "@/lib/niger-shipping";
+import { SHIPMENT_STATUS } from "@/lib/status-display";
 
 /** Any country's phone number, kept as typed: the sender may be in the US or in Niger. */
 const anyPhone = (label: string) =>
@@ -131,6 +135,13 @@ export async function createShipment(input: unknown): Promise<ActionResult<{ id:
         },
       });
       const email = await maybeEmail(emailCustomer, created, created.events[0]!);
+      await logInput(
+        staff,
+        "shipping",
+        "shipment.created",
+        `Created shipment ${created.trackingNumber} (${DIRECTION_LABEL[details.direction]}, ${details.weightLb} lb, ${formatCents(feeCents)})${email === "sent" ? ", emailed the sender" : ""}`,
+        { type: "shipment", id: created.id },
+      );
       revalidateShipping();
       return ok({ id: created.id, trackingNumber: created.trackingNumber }, withEmailNote(`Shipment ${created.trackingNumber} created.`, email));
     } catch (error) {
@@ -169,6 +180,13 @@ export async function addShipmentUpdate(input: unknown): Promise<ActionResult> {
   }
 
   const email = await maybeEmail(emailCustomer, result.shipment, result.event);
+  await logInput(
+    staff,
+    "shipping",
+    "shipment.updated",
+    `Shipment ${result.shipment.trackingNumber}: ${SHIPMENT_STATUS[update.status].label}, ${update.location}${email === "sent" ? ", emailed the customer" : ""}`,
+    { type: "shipment", id: shipmentId },
+  );
   revalidateShipping(shipmentId);
   return ok(undefined, withEmailNote("Update saved.", email));
 }

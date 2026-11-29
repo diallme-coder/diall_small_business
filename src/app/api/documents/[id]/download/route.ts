@@ -1,4 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
+import { logInput, logOutput } from "@/lib/activity";
 import { clientIp } from "@/lib/rate-limit";
 import { openObject } from "@/lib/file-storage";
 import { contentDispositionName } from "@/lib/file-names";
@@ -22,6 +23,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
 
   // Log before sending any bytes so every download has an audit row.
   await logDocumentAction(doc.id, user.id, "DOWNLOAD_URL_ISSUED", await clientIp());
+  await logOutput(user, "documents", "document.downloaded", `Downloaded the document "${doc.fileName}"`, { type: "customer", id: doc.customerId });
   return new Response(stream, {
     headers: {
       "Content-Type": doc.contentType,

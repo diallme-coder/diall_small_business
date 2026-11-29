@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { logInput, logOutput } from "@/lib/activity";
 import { getCurrentUser, isStaff } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
 import { deleteObject } from "@/lib/file-storage";
@@ -28,5 +29,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   }
   await db.document.update({ where: { id: doc.id }, data: { status: "DELETED", deletedAt: new Date() } });
   await logDocumentAction(doc.id, user.id, "DELETED", await clientIp());
+  await logInput(user, "documents", "document.deleted", `Deleted the document "${doc.fileName}"`, { type: "customer", id: doc.customerId });
   return jsonResponse({ status: "DELETED" });
 }

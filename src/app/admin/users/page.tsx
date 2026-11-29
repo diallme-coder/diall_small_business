@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { Prisma, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isAdminEmail, requirePermission } from "@/lib/auth";
@@ -89,7 +90,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                   u.id === me.id ? "This is you. Another admin can change your role." : isAdminEmail(u.email) ? "Admin through the ADMIN_EMAILS setting." : undefined;
                 return (
                   <tr key={u.id} className="align-top">
-                    <td className="px-4 py-3 font-medium text-ink break-all">{u.email}</td>
+                    <td className="px-4 py-3 font-medium text-ink break-all">
+                      {u.email}
+                      <Link href={`/admin/activity?person=${u.id}`} className="mt-0.5 block text-xs font-semibold text-navy underline">
+                        Activity
+                      </Link>
+                    </td>
                     <td className="px-4 py-3">{u.customer ? customerDisplayName(u.customer) : <span className="text-ink-muted">No customer record</span>}</td>
                     <td className="px-4 py-3 whitespace-nowrap">{formatBusinessDate(u.createdAt)}</td>
                     <td className="px-4 py-3">

@@ -10,6 +10,8 @@ import { fail, fromZodError, type ActionResult } from "@/lib/action-result";
 import { isUniqueViolation } from "@/lib/prisma-errors";
 import { containsSsnLike } from "@/lib/sensitive-data";
 import { nullableText } from "@/lib/validation";
+import { logInput } from "@/lib/activity";
+import { customerDisplayName } from "@/lib/customers";
 
 const customerFields = {
   firstName: z.string().trim().min(1, "Enter a first name.").max(60, "Use 60 characters or fewer."),
@@ -49,7 +51,7 @@ function revalidateCustomer(id: string) {
 }
 
 export async function createCustomer(formData: FormData): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
 
   const parsed = createSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZodError(parsed.error);
@@ -61,17 +63,19 @@ export async function createCustomer(formData: FormData): Promise<ActionResult> 
     if (isUniqueViolation(err)) return DUPLICATE_EMAIL;
     throw err;
   }
+  await logInput(staff, "customers", "customer.created", `Added customer ${customerDisplayName(parsed.data)}`, { type: "customer", id });
 
   revalidateCustomer(id);
   redirect(`/admin/customers/${id}`);
 }
 
 export async function updateCustomer(formData: FormData): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
 
   const parsed = updateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fromZodError(parsed.error);
   const { id, ...data } = parsed.data;
+  const before = await db.customer.findUnique({ where: { id } });
 
   try {
     const { count } = await db.customer.updateMany({ where: { id, deletedAt: null }, data });
@@ -80,6 +84,11 @@ export async function updateCustomer(formData: FormData): Promise<ActionResult> 
     if (isUniqueViolation(err)) return DUPLICATE_EMAIL;
     throw err;
   }
+  // Field names only: the history shows what was edited, not the customer's details.
+  const changed = before ? (Object.keys(data) as Array<keyof typeof data>).filter((k) => String(before[k] ?? "") !== String(data[k] ?? "")) : [];
+  if (changed.length > 0) {
+    await logInput(staff, "customers", "customer.updated", `Edited customer ${customerDisplayName(data)}: ${changed.join(", ")}`, { type: "customer", id }, { fields: changed });
+  }
 
   revalidateCustomer(id);
   redirect(`/admin/customers/${id}`);
@@ -87,7 +96,7 @@ export async function updateCustomer(formData: FormData): Promise<ActionResult> 
 
 /** Soft delete. Admin only, and blocked while the customer still owes an open invoice. */
 export async function deleteCustomer(formData: FormData): Promise<ActionResult> {
-  await requireAdmin();
+  const admin = await requireAdmin();
 
   const parsed = idSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return fail("Missing customer.");
@@ -110,6 +119,7 @@ export async function deleteCustomer(formData: FormData): Promise<ActionResult> 
     return fail(`This customer has ${n} open invoice${n === 1 ? "" : "s"}. Void or collect them before deleting.`);
   }
   if ("missing" in outcome) return fail("That customer no longer exists.");
+  await logInput(admin, "customers", "customer.deleted", "Deleted a customer record", { type: "customer", id });
 
   revalidateCustomer(id);
   redirect("/admin/customers");

@@ -1,3 +1,4 @@
+import { logInput } from "@/lib/activity";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
     await db.chatMessage.create({ data: { conversationId: conversation.id, sender: "BOT", body: r.body, options: r.options, createdAt: next() } });
   }
   const handoff = replies.some((r) => r.requestHandoff);
+  await logInput(user, "chat", option ? "chat.topic" : "chat.message", option ? `Chose "${text}" in the chat${handoff ? " and asked for a person" : ""}` : `Sent a chat message${handoff ? " asking for a person" : ""}`, { type: "chat", id: conversation.id });
   await db.chatConversation.update({
     where: { id: conversation.id },
     data: { lastUserMessageAt: sentAt, ...(handoff ? { mode: "WAITING", handoffRequestedAt: sentAt } : {}) },

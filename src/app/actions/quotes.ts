@@ -4,13 +4,16 @@ import { revalidatePath } from "next/cache";
 import { QuoteStatus, ShipmentDirection } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireStaff } from "@/lib/auth";
 import { recordHitAndCheckLimit } from "@/lib/rate-limit";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { getBusiness } from "@/lib/business-settings";
 import { MAX_WEIGHT_LB, shippingPriceCents } from "@/lib/niger-shipping";
 import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
 import { dollarsToCents, email, nullableText, optionalText } from "@/lib/validation";
+import { logActivity, logInput } from "@/lib/activity";
+import { getCurrentUser, requireStaff } from "@/lib/auth";
+import { DIRECTION_LABEL } from "@/lib/niger-shipping";
+import { formatCents } from "@/lib/money";
 
 const quoteRequestSchema = z.object({
   name: z.string().trim().min(1, "Enter your name.").max(100),
@@ -32,8 +35,17 @@ export async function requestQuote(input: unknown): Promise<ActionResult> {
   // Recomputed here: the client's estimate is never trusted.
   const { shippingRates, services } = await getBusiness();
   if (!services.shipping) return fail("We are not taking new shipments right now. Please call us.");
-  await db.quoteRequest.create({
+  const created = await db.quoteRequest.create({
     data: { ...quote, estimateCents: shippingPriceCents(quote.direction, quote.weightLb, shippingRates) },
+    select: { id: true },
+  });
+  await logActivity({
+    actor: (await getCurrentUser()) ?? { guestEmail: quote.email },
+    kind: "input",
+    area: "quotes",
+    action: "quote.requested",
+    summary: `Asked for a shipping quote: ${DIRECTION_LABEL[quote.direction]}, ${quote.weightLb} lb`,
+    target: { type: "quote", id: created.id },
   });
   revalidatePath("/admin/inbox");
   return ok(undefined, "Thank you! We received your request and will email you an exact quote soon.");
@@ -47,7 +59,7 @@ const quoteResponseSchema = z.object({
 });
 
 export async function respondToQuote(input: unknown): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = quoteResponseSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const { id, status, quotedDollars, staffNote } = parsed.data;
@@ -59,6 +71,7 @@ export async function respondToQuote(input: unknown): Promise<ActionResult> {
     where: { id },
     data: { status, quotedCents: quotedDollars ?? null, staffNote },
   });
+  await logInput(staff, "quotes", "quote.answered", `Updated a shipping quote: ${status.toLowerCase()}${quotedDollars != null ? `, ${formatCents(quotedDollars)}` : ""}`, { type: "quote", id });
   revalidatePath("/admin/inbox");
   return ok(undefined, "Quote saved.");
 }

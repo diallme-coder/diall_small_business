@@ -43,6 +43,7 @@ export default async function PrivacyPage() {
           <li><strong>Shipping details:</strong> sender and recipient names and addresses, package details and tracking numbers.</li>
           <li><strong>Messages and quote requests</strong> you send us, and your email if you join our newsletter.</li>
           <li><strong>Live chat:</strong> the messages and any files you send in our website chat. Our staff read them to help you. You can send files only after a staff member turns that on for your chat.</li>
+          <li><strong>Activity records:</strong> when you sign in, and what you change, upload or download on this site (for example booking an appointment or downloading a receipt), with the time and your IP address. Only our administrators can see them, to keep accounts and documents secure. We keep them for two years.</li>
           <li><strong>Technical data:</strong> your IP address and basic request data, used to keep the site secure and stop abuse of our forms, and the cookies our sign-in provider needs.</li>
         </ul>
         <p>

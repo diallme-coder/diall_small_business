@@ -42,6 +42,9 @@ model User {
   imagesReviewed    LibraryImage[]      @relation("ImageReviewer")
   imageSelections   ImageSelection[]
   chats             ChatConversation[]
+  activity          AuditEvent[]
+  // The Clerk session last seen, so each new sign-in is recorded once in the activity history.
+  lastSessionId     String?             @db.VarChar(100)
 
   @@index([email])
 }
@@ -566,4 +569,34 @@ model ChatMessage {
   createdAt      DateTime         @default(now())
 
   @@index([conversationId, createdAt])
+}
+
+// ─── Activity history ──────────────────────────────────────────────────────
+// Who did what: every sign-in, change ("input") and download or record opened ("output"), for admins
+// to review. Written by src/lib/activity.ts. Never holds document contents, passwords, SSNs or card numbers.
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  // Null for visitors who are not signed in and for automatic events.
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  // Copied at the time, so the history stays true after an email or role changes.
+  actorEmail String?  @db.VarChar(200)
+  // USER, STAFF, ADMIN, GUEST or SYSTEM.
+  actorRole  String   @db.VarChar(10)
+  // "input" = created, changed or deleted something; "output" = downloaded or opened something; "access" = signed in.
+  kind       String   @db.VarChar(10)
+  area       String   @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  summary    String   @db.VarChar(300)
+  targetType String?  @db.VarChar(40)
+  targetId   String?  @db.VarChar(60)
+  // Safe extra facts, e.g. which fields changed. Never sensitive values.
+  details    Json?
+  ip         String?  @db.VarChar(64)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([area, createdAt])
 }

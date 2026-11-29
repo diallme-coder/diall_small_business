@@ -1,5 +1,7 @@
 "use server";
 
+import { logInput } from "@/lib/activity";
+import { RETURN_STATUS } from "@/lib/status-display";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { ReturnStatus, ReturnType } from "@prisma/client";
@@ -49,12 +51,13 @@ export async function reviewDocumentAction(input: unknown): Promise<ActionResult
 
   await db.document.update({ where: { id: doc.id }, data: { status: decision, reviewNote: note } });
   await logDocumentAction(doc.id, user.id, "STATUS_CHANGED", await clientIp());
+  await logInput(user, "documents", "document.reviewed", `${decision === "REVIEWED" ? "Marked as reviewed" : "Asked for a new copy of"} the document "${doc.fileName}"`, { type: "customer", id: doc.customerId });
   revalidatePath(detailPath(doc.customerId));
   return ok(undefined, decision === "REVIEWED" ? "Marked as reviewed." : "Marked as needing a new copy.");
 }
 
 export async function createTaxReturnAction(input: unknown): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const { customerId, taxYear, returnType } = parsed.data;
@@ -68,12 +71,13 @@ export async function createTaxReturnAction(input: unknown): Promise<ActionResul
     if (isUniqueViolation(error)) return fail("This client already has that return for that year.");
     throw error;
   }
+  await logInput(staff, "tax", "tax_return.created", `Added a ${taxYear} ${returnType.toLowerCase()} tax return`, { type: "customer", id: customerId });
   revalidatePath(detailPath(customerId));
   return ok(undefined, "Tax return added.");
 }
 
 export async function updateTaxReturnStatusAction(input: unknown): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = statusSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const { taxReturnId, status, staffNote } = parsed.data;
@@ -87,6 +91,7 @@ export async function updateTaxReturnStatusAction(input: unknown): Promise<Actio
   const acceptedAt = status === "ACCEPTED" ? now : current.acceptedAt;
 
   await db.taxReturn.update({ where: { id: current.id }, data: { status, staffNote, filedAt, acceptedAt } });
+  await logInput(staff, "tax", "tax_return.status_changed", `Set the ${current.taxYear} tax return to ${RETURN_STATUS[status].label}`, { type: "customer", id: current.customerId });
   revalidatePath(detailPath(current.customerId));
   revalidatePath("/dashboard/documents");
   return ok(undefined, "Status updated.");

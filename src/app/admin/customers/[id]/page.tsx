@@ -1,3 +1,4 @@
+import { logView } from "@/lib/activity";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -24,6 +25,7 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   });
   if (!customer) notFound();
   const name = customerDisplayName(customer);
+  await logView(staff, "customers", "customer.viewed", `Opened the customer record of ${name}`, { type: "customer", id: customer.id });
 
   // Appointments, billing and shipping filter by ?customerId=; tax-clients has a per-customer page.
   const related = [

@@ -1,4 +1,5 @@
 import type { Document } from "@prisma/client";
+import { logInput, logOutput } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
@@ -50,6 +51,9 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     where: { id: doc.id, status: "PENDING_UPLOAD" },
     data: { status: "RECEIVED", uploadedAt: new Date() },
   });
-  if (updated.count === 1) await logDocumentAction(doc.id, user.id, "UPLOAD_CONFIRMED", await clientIp());
+  if (updated.count === 1) {
+    await logDocumentAction(doc.id, user.id, "UPLOAD_CONFIRMED", await clientIp());
+    await logInput(user, "documents", "document.uploaded", `Uploaded the document "${doc.fileName}"`, { type: "customer", id: doc.customerId });
+  }
   return jsonResponse({ status: "RECEIVED" });
 }

@@ -1,4 +1,5 @@
 import { getCurrentUser, isStaff } from "@/lib/auth";
+import { logInput, logOutput } from "@/lib/activity";
 import { loadReceiptForPdf } from "@/lib/billing-db";
 import { contentDispositionName } from "@/lib/file-names";
 import { jsonError } from "@/lib/http";
@@ -20,6 +21,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 
   const pdf = await renderReceiptPdf(receipt.data, await getBusiness());
+  await logOutput(user, "billing", "receipt.downloaded", `Downloaded receipt ${receipt.data.number}`, { type: "customer", id: receipt.customerId });
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",

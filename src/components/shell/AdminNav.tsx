@@ -14,6 +14,7 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin/chat", label: "Live chat" },
   { href: "/admin/images", label: "Image library", needs: "images.manage" },
   { href: "/admin/users", label: "Users & roles", needs: "users.manageRoles" },
+  { href: "/admin/activity", label: "Activity history", needs: "activity.view" },
   { href: "/admin/settings", label: "Business settings", needs: "settings.manage" },
   { href: "/dashboard", label: "My account", exact: true },
 ];

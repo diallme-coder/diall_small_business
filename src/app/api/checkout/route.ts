@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { logInput, logOutput } from "@/lib/activity";
 import type { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
@@ -76,7 +77,9 @@ export async function POST(req: Request) {
   if (invoice.totalCents < STRIPE_MIN_CENTS) return jsonError(409, "Please pay this invoice at the office.");
 
   try {
-    return await startCheckout(invoice, user.email);
+    const started = await startCheckout(invoice, user.email);
+    if (started.ok) await logInput(user, "billing", "invoice.checkout_started", `Started paying invoice ${invoice.number} online`, { type: "invoice", id: invoice.id });
+    return started;
   } catch (error) {
     if (!(error instanceof Stripe.errors.StripeError)) throw error;
     console.error(`Checkout: Stripe error for ${invoice.number}:`, error.code ?? error.message);

@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { formatCardSummary } from "@/lib/billing";
 import { settleInvoice } from "@/lib/billing-db";
+import { logActivity } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { jsonError, jsonResponse } from "@/lib/http";
@@ -42,9 +43,9 @@ async function recordPaidSession(event: Stripe.Event, session: Stripe.Checkout.S
   const cardSummary = await cardSummaryFor(paymentIntentId);
 
   // Event record and payment commit together: a failure rolls both back so Stripe's retry reprocesses it.
-  await db.$transaction(async (tx) => {
+  const settled = await db.$transaction(async (tx) => {
     const recorded = await tx.stripeEvent.createMany({ data: [{ id: event.id, type: event.type }], skipDuplicates: true });
-    if (recorded.count === 0) return; // Already processed.
+    if (recorded.count === 0) return false; // Already processed.
 
     const receipt = await settleInvoice(tx, {
       invoiceId: invoice.id,
@@ -53,7 +54,11 @@ async function recordPaidSession(event: Stripe.Event, session: Stripe.Checkout.S
       cardSummary,
     });
     if (!receipt) console.error(`Stripe webhook: ${event.id} paid ${invoice.number}, which is no longer open. Refund may be needed.`);
+    return true;
   });
+  if (settled) {
+    await logActivity({ actor: "system", kind: "input", area: "billing", action: "invoice.paid_online", summary: `Online card payment received for invoice ${invoice.number}`, target: { type: "invoice", id: invoice.id } });
+  }
 }
 
 export async function POST(req: Request) {

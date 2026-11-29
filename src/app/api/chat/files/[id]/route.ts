@@ -1,3 +1,4 @@
+import { logOutput } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { getCurrentUser, getStaffForApi } from "@/lib/auth";
 import { openObject } from "@/lib/file-storage";
@@ -18,6 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!allowed) return jsonError(404, "File not found.");
 
   const stream = await openObject(message.fileKey);
+  if (stream) await logOutput(user, "chat", "chat.file_downloaded", `Downloaded the chat file "${message.fileName}"`, { type: "chat", id: message.conversationId });
   if (!stream) return jsonError(404, "File not found.");
   return new Response(stream, {
     headers: {

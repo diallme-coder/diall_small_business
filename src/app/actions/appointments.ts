@@ -9,12 +9,14 @@ import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
 import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
 import { bookableServices } from "@/lib/business-profile";
-import { formatBusinessTime, isValidDateISO } from "@/lib/business-time";
+import { formatBusinessDateTime, formatBusinessTime, isValidDateISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
 import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
 import { recordHitAndCheckLimit } from "@/lib/rate-limit";
 import { email } from "@/lib/validation";
+import { logActivity, logInput } from "@/lib/activity";
+import { APPOINTMENT_SERVICE, APPOINTMENT_STATUS } from "@/lib/status-display";
 
 const dateField = z.string().refine(isValidDateISO, "Choose a valid date.");
 const timeField = z.string().regex(/^\d{2}:\d{2}$/, "Choose a time.");
@@ -208,6 +210,15 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   });
   if (outcome.kind !== "created") return fail(OUTCOME_MESSAGES[outcome.kind], outcome.kind === "full" ? { time: OUTCOME_MESSAGES.full } : undefined);
 
+  const signedIn = await getCurrentUser();
+  await logActivity({
+    actor: signedIn ?? { guestEmail: input.email },
+    kind: "input",
+    area: "appointments",
+    action: "appointment.requested",
+    summary: `Requested ${APPOINTMENT_SERVICE[input.service].label} for ${formatBusinessDateTime(slot.startsAt)}`,
+    target: { type: "customer", id: owner.customerId },
+  });
   revalidateAppointmentPages();
   return confirmation;
 }
@@ -224,6 +235,7 @@ export async function cancelOwnAppointment(appointmentId: string): Promise<Actio
     data: { status: "CANCELLED" },
   });
   if (cancelled.count === 0) return fail("This appointment can no longer be cancelled online. Please call us.");
+  await logInput(user, "appointments", "appointment.cancelled_by_customer", "Cancelled their own appointment", { type: "appointment", id: id.data });
 
   revalidateAppointmentPages();
   return ok(undefined, "Appointment cancelled.");
@@ -234,7 +246,7 @@ export async function updateAppointmentStatus(input: {
   status: string;
   staffNote?: string;
 }): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = staffUpdateSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
@@ -243,6 +255,7 @@ export async function updateAppointmentStatus(input: {
     data: { status: parsed.data.status, staffNote: parsed.data.staffNote || null },
   });
   if (updated.count === 0) return fail("Appointment not found.");
+  await logInput(staff, "appointments", "appointment.status_changed", `Set an appointment to ${APPOINTMENT_STATUS[parsed.data.status].label}${parsed.data.staffNote ? " and added a note" : ""}`, { type: "appointment", id: parsed.data.id });
 
   revalidateAppointmentPages();
   return ok(undefined, "Saved.");
@@ -250,12 +263,13 @@ export async function updateAppointmentStatus(input: {
 
 /** Staff checked that a website guest is the customer on file; the appointment keeps its customer. */
 export async function confirmGuestMatch(appointmentId: string): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const id = z.string().min(1).safeParse(appointmentId);
   if (!id.success) return fail("Appointment not found.");
 
   const updated = await db.appointment.updateMany({ where: { id: id.data, source: "GUEST" }, data: { source: "CUSTOMER" } });
   if (updated.count === 0) return fail("This appointment is not an unconfirmed website booking.");
+  await logInput(staff, "appointments", "appointment.guest_confirmed", "Confirmed a website booking belongs to the customer on file", { type: "appointment", id: id.data });
 
   revalidateAppointmentPages();
   return ok(undefined, "Match confirmed.");
@@ -269,7 +283,7 @@ export async function createAppointmentForCustomer(input: {
   language: string;
   notes?: string;
 }): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = staffBookingSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
   const data = parsed.data;
@@ -291,6 +305,7 @@ export async function createAppointmentForCustomer(input: {
     notes: data.notes || null,
   });
   if (outcome.kind !== "created") return fail(OUTCOME_MESSAGES[outcome.kind]);
+  await logInput(staff, "appointments", "appointment.created_by_staff", `Booked ${APPOINTMENT_SERVICE[data.service].label} for ${formatBusinessDateTime(slot.startsAt)}`, { type: "customer", id: customer.id });
 
   revalidateAppointmentPages();
   return ok(undefined, "Appointment created.");

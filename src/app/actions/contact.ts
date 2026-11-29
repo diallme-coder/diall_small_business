@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { MessageStatus } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { requireStaff } from "@/lib/auth";
+import { getCurrentUser, requireStaff } from "@/lib/auth";
+import { logActivity, logInput } from "@/lib/activity";
 import { recordHitAndCheckLimit } from "@/lib/rate-limit";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { hasNoSensitiveNumbers, isHoneypotFilled, RATE_LIMIT_MESSAGE, SENSITIVE_NUMBER_MESSAGE } from "@/lib/public-forms";
@@ -33,7 +34,8 @@ export async function sendContactMessage(input: unknown): Promise<ActionResult> 
   const parsed = contactSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
-  await db.contactMessage.create({ data: parsed.data });
+  const created = await db.contactMessage.create({ data: parsed.data, select: { id: true } });
+  await logActivity({ actor: (await getCurrentUser()) ?? { guestEmail: parsed.data.email }, kind: "input", area: "contact", action: "message.sent", summary: "Sent a message from the contact form", target: { type: "message", id: created.id } });
   revalidatePath("/admin/inbox");
   return ok(undefined, "Thank you! Your message was sent. We will reply as soon as we can.");
 }
@@ -44,12 +46,13 @@ const messageStatusSchema = z.object({
 });
 
 export async function setMessageStatus(input: unknown): Promise<ActionResult> {
-  await requireStaff();
+  const staff = await requireStaff();
   const parsed = messageStatusSchema.safeParse(input);
   if (!parsed.success) return fromZodError(parsed.error);
 
   const { count } = await db.contactMessage.updateMany({ where: { id: parsed.data.id }, data: { status: parsed.data.status } });
   if (count === 0) return fail("That message no longer exists.");
+  await logInput(staff, "contact", "message.status_changed", `Marked a contact message as ${parsed.data.status.toLowerCase().replace("_", " ")}`, { type: "message", id: parsed.data.id });
   revalidatePath("/admin/inbox");
   return ok(undefined);
 }

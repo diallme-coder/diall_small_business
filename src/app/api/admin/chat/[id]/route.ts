@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logInput } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { getStaffForApi } from "@/lib/auth";
 import { addSystemMessage, sinceCursor, toMessageView, VISIBLE_MESSAGE } from "@/lib/chat";
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const parsed = actionSchema.safeParse(await readJsonBody(request));
   if (!parsed.success) return jsonError(400, parsed.error.issues[0]?.message ?? "Invalid request.");
-  const conversation = await db.chatConversation.findUnique({ where: { id }, select: { id: true, status: true, mode: true } });
+  const conversation = await db.chatConversation.findUnique({ where: { id }, select: { id: true, status: true, mode: true, user: { select: { email: true } } } });
   if (!conversation) return jsonError(404, "Chat not found.");
   const input = parsed.data;
   const now = new Date();
@@ -84,6 +85,7 @@ export async function POST(request: Request, { params }: Params) {
     if (other) return jsonError(409, "This person already has an open chat. Continue there.");
     await db.chatConversation.update({ where: { id }, data: { status: "OPEN", closedAt: null, mode: "STAFF", joinedById: staff.id, joinedAt: now } });
     await addSystemMessage(id, `This chat was reopened. ${await staffIntro(staff.id)} is here.`);
+    await logInput(staff, "chat", "chat.reopened", `Reopened the chat with ${conversation.user.email}`, { type: "chat", id });
     return jsonResponse({ ok: true });
   }
   if (conversation.status !== "OPEN") return jsonError(409, "This chat is closed. Reopen it first.");
@@ -95,11 +97,13 @@ export async function POST(request: Request, { params }: Params) {
       const { count } = await db.chatConversation.updateMany({ where: { id, mode: { not: "STAFF" } }, data: { mode: "STAFF", joinedById: staff.id, joinedAt: now } });
       if (count === 0) return jsonError(409, "Another team member just joined this chat.");
       await addSystemMessage(id, `${await staffIntro(staff.id)} joined the chat.`);
+      await logInput(staff, "chat", "chat.joined", `Joined the chat with ${conversation.user.email}`, { type: "chat", id });
       return jsonResponse({ ok: true });
     }
     case "handBack":
       await db.chatConversation.update({ where: { id }, data: { mode: "BOT", joinedById: null, joinedAt: null, handoffRequestedAt: null } });
       await addSystemMessage(id, "Our team member left the chat. The assistant is back; tap “Talk to a person” any time to get a team member again.");
+      await logInput(staff, "chat", "chat.handed_back", `Handed the chat with ${conversation.user.email} back to the assistant`, { type: "chat", id });
       return jsonResponse({ ok: true });
     case "message": {
       if (conversation.mode !== "STAFF") return jsonError(409, "Join the chat first.");
@@ -107,21 +111,25 @@ export async function POST(request: Request, { params }: Params) {
       if (problem) return jsonError(422, problem.replace("Ask us to allow file uploads and send the document instead.", "Use a secure file instead."));
       const message = await db.chatMessage.create({ data: { conversationId: id, sender: "STAFF", senderUserId: staff.id, body: input.body.trim(), createdAt: now } });
       await db.chatConversation.update({ where: { id }, data: { lastStaffMessageAt: now, staffReadAt: now } });
+      await logInput(staff, "chat", "chat.reply", `Replied in the chat with ${conversation.user.email}`, { type: "chat", id });
       return jsonResponse({ message: toMessageView(message) });
     }
     case "allowUploads": {
       const label = UPLOAD_WINDOWS.find((w) => w.minutes === input.minutes)!.label;
       await db.chatConversation.update({ where: { id }, data: { uploadsAllowedUntil: new Date(now.getTime() + input.minutes * 60_000), uploadsAllowedById: staff.id } });
       await addSystemMessage(id, `You can now send files in this chat for ${label} (PDF, JPG or PNG, up to 15 MB). Use the paperclip button.`);
+      await logInput(staff, "chat", "chat.files_allowed", `Allowed ${conversation.user.email} to send files for ${label}`, { type: "chat", id });
       return jsonResponse({ ok: true });
     }
     case "stopUploads":
       await db.chatConversation.update({ where: { id }, data: { uploadsAllowedUntil: null, uploadsAllowedById: null } });
       await addSystemMessage(id, "Sending files is turned off for this chat.");
+      await logInput(staff, "chat", "chat.files_stopped", `Turned off file sending for ${conversation.user.email}`, { type: "chat", id });
       return jsonResponse({ ok: true });
     case "close":
       await db.chatConversation.update({ where: { id }, data: { status: "CLOSED", closedAt: now, uploadsAllowedUntil: null } });
       await addSystemMessage(id, "This chat was closed by our team. Send a new message any time to start another one.");
+      await logInput(staff, "chat", "chat.closed", `Closed the chat with ${conversation.user.email}`, { type: "chat", id });
       return jsonResponse({ ok: true });
   }
 }

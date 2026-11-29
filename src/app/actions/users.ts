@@ -8,6 +8,7 @@ import { isAdminEmail, requirePermission } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { ROLE_LABEL, roleChangeProblem } from "@/lib/permissions";
 import { isSerializationFailure } from "@/lib/prisma-errors";
+import { logInput } from "@/lib/activity";
 
 const schema = z.object({ userId: z.string().min(1), role: z.enum(Role) });
 
@@ -44,7 +45,7 @@ export async function setUserRole(input: unknown): Promise<ActionResult> {
   }
   if ("problem" in outcome) return fail(outcome.problem);
   const target = { email: outcome.email, role: outcome.from };
-  console.info(`Roles: ${admin.email} changed ${target.email} from ${target.role} to ${role}`);
+  await logInput(admin, "users", "user.role_changed", `Changed ${target.email} from ${ROLE_LABEL[target.role]} to ${ROLE_LABEL[role]}`, { type: "user", id: userId });
   revalidatePath("/admin/users");
   return ok(undefined, `${target.email} is now ${ROLE_LABEL[role] === "Admin" ? "an" : "a"} ${ROLE_LABEL[role]}.`);
 }

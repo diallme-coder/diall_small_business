@@ -1,3 +1,4 @@
+import { logOutput } from "@/lib/activity";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { openObject } from "@/lib/file-storage";
@@ -27,6 +28,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!stream) return jsonError(404, "Image not found.");
 
   const download = new URL(request.url).searchParams.get("download") === "1";
+  // Every thumbnail is a view of this route, so only deliberate downloads are recorded.
+  if (download) await logOutput(user, "images", "image.downloaded", `Downloaded image "${image.title}"`, { type: "image", id });
   const extension = IMAGE_TYPES[image.contentType as ImageType] ?? "img";
   return new Response(stream, {
     headers: {

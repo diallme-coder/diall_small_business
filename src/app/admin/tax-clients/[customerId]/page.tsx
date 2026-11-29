@@ -1,3 +1,4 @@
+import { logView } from "@/lib/activity";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,7 +17,7 @@ export const metadata: Metadata = { title: "Tax client" };
 export const dynamic = "force-dynamic";
 
 export default async function TaxClientPage({ params }: { params: Promise<{ customerId: string }> }) {
-  await requireStaff();
+  const staff = await requireStaff();
   const { customerId } = await params;
   const customer = await db.customer.findFirst({
     where: { id: customerId, deletedAt: null },
@@ -31,6 +32,7 @@ export default async function TaxClientPage({ params }: { params: Promise<{ cust
     },
   });
   if (!customer) notFound();
+  await logView(staff, "tax", "tax_client.viewed", `Opened the tax documents and returns of ${customerDisplayName(customer)}`, { type: "customer", id: customer.id });
 
   return (
     <div className="space-y-10">
