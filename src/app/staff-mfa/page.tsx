@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { UserButton } from "@clerk/nextjs";
-import { ButtonLink, Card } from "@/components/ui";
+import { ButtonLink, Card, buttonClass } from "@/components/ui";
 
 export const metadata: Metadata = { title: "Turn on two-step verification" };
 
@@ -20,7 +20,10 @@ export default function StaffMfaPage() {
         </ol>
         <div className="flex flex-wrap items-center gap-3">
           <UserButton />
-          <ButtonLink href="/admin">Open the admin area</ButtonLink>
+          {/* A full page load, not a client navigation: the router may still hold the redirect that brought you here. */}
+          <a href="/admin" className={buttonClass("primary", "md")}>
+            Open the admin area
+          </a>
           <ButtonLink href="/dashboard" variant="secondary">My dashboard</ButtonLink>
         </div>
       </Card>
