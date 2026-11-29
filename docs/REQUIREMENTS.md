@@ -78,3 +78,9 @@ View appointments · View invoices · Download receipts · Upload documents · C
 - Admin → Users & roles changes a person's role. Nobody can change their own role, the last admin cannot be demoted, and emails in `ADMIN_EMAILS` stay admins.
 - Image library: only admins upload (JPG, PNG, WebP, up to 10 MB, checked by file signature), edit, delete, categorize, order and review images. New uploads wait for review; only approved images are visible to users. Rejecting needs a reason.
 - Users browse approved images in My account → Image library, search by title, description or tag, filter by category, and select images into “My selection”. Images are served only to signed-in people from the private store.
+
+### Live chat (added 2026-11-29)
+- A "Chat with us" button on the website and in My account. Signed-in users chat with staff; signed-out visitors are asked to sign in. The first message gets an automatic welcome with office hours, and the panel says whether the office is open now.
+- Staff and admins answer in Admin → Live chat (open and closed chats, unread markers, customer record link). Updates arrive by polling every few seconds while a chat is open.
+- Users can send files (PDF, JPG, PNG, up to 15 MB, signature-checked, private storage) only while a staff member allows it for their chat: 15 minutes, 1 hour or 24 hours, or until turned off. Staff can send files any time. Each change shows as a note in the chat.
+- SSN- and card-shaped numbers are refused in chat text. Business settings → Services → "Live chat on the website" turns the feature off.

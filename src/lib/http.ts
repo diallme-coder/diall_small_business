@@ -11,3 +11,12 @@ export function jsonResponse(data: unknown, init: ResponseInit = {}): NextRespon
 export function jsonError(status: number, message: string): NextResponse {
   return jsonResponse({ error: message }, { status });
 }
+
+/**
+ * The JSON body of a state-changing request, or null. Requiring the JSON content type means a
+ * plain cross-site form post cannot reach the handler (browsers preflight JSON requests).
+ */
+export async function readJsonBody(request: Request): Promise<unknown> {
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) return null;
+  return request.json().catch(() => null);
+}

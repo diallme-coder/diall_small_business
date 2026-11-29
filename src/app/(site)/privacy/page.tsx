@@ -42,6 +42,7 @@ export default async function PrivacyPage() {
           <li><strong>Payment records:</strong> invoices, receipts and payment status. Card payments are handled by our payment processor, Stripe; we never receive or store your full card number.</li>
           <li><strong>Shipping details:</strong> sender and recipient names and addresses, package details and tracking numbers.</li>
           <li><strong>Messages and quote requests</strong> you send us, and your email if you join our newsletter.</li>
+          <li><strong>Live chat:</strong> the messages and any files you send in our website chat. Our staff read them to help you. You can send files only after a staff member turns that on for your chat.</li>
           <li><strong>Technical data:</strong> your IP address and basic request data, used to keep the site secure and stop abuse of our forms, and the cookies our sign-in provider needs.</li>
         </ul>
         <p>
@@ -54,7 +55,7 @@ export default async function PrivacyPage() {
           <li>To prepare, review and e-file your tax returns and ITIN applications, and to answer questions from you about them.</li>
           <li>To book and manage appointments, ship packages, notarize documents and print or copy for you.</li>
           <li>To bill you, take payments and give you receipts.</li>
-          <li>To answer your messages and quote requests.</li>
+          <li>To answer your messages, chats and quote requests.</li>
           <li>To keep our systems and your information secure, and to meet our legal and record-keeping duties.</li>
           <li>To send our newsletter, only if you signed up for it.</li>
         </ul>

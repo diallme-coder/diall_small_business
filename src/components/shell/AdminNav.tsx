@@ -11,6 +11,7 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin/shipping", label: "Shipping" },
   { href: "/admin/billing", label: "Billing" },
   { href: "/admin/inbox", label: "Inbox" },
+  { href: "/admin/chat", label: "Live chat" },
   { href: "/admin/images", label: "Image library", needs: "images.manage" },
   { href: "/admin/users", label: "Users & roles", needs: "users.manageRoles" },
   { href: "/admin/settings", label: "Business settings", needs: "settings.manage" },

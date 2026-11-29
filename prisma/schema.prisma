@@ -41,6 +41,7 @@ model User {
   imagesUploaded    LibraryImage[]      @relation("ImageUploader")
   imagesReviewed    LibraryImage[]      @relation("ImageReviewer")
   imageSelections   ImageSelection[]
+  chats             ChatConversation[]
 
   @@index([email])
 }
@@ -492,4 +493,62 @@ model ImageSelection {
 
   @@id([userId, imageId])
   @@index([imageId])
+}
+
+// ─── Live chat ─────────────────────────────────────────────────────────────
+// A signed-in user chats with staff. Users can send files only while staff allow it.
+
+enum ChatStatus {
+  OPEN
+  CLOSED
+}
+
+enum ChatSender {
+  USER
+  STAFF
+  SYSTEM
+}
+
+// UPLOADING: upload link issued, file not checked yet (hidden from the chat).
+enum ChatFileStatus {
+  UPLOADING
+  READY
+}
+
+model ChatConversation {
+  id                  String        @id @default(cuid())
+  userId              String
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status              ChatStatus    @default(OPEN)
+  // The user may send files until this time; null means not allowed.
+  uploadsAllowedUntil DateTime?
+  uploadsAllowedById  String?
+  lastUserMessageAt   DateTime?
+  lastStaffMessageAt  DateTime?
+  userReadAt          DateTime?
+  staffReadAt         DateTime?
+  closedAt            DateTime?
+  messages            ChatMessage[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([status, lastUserMessageAt])
+  @@index([userId, status])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         ChatSender
+  senderUserId   String?
+  body           String?          @db.VarChar(2000)
+  fileKey        String?          @unique @db.VarChar(300)
+  fileName       String?          @db.VarChar(200)
+  fileType       String?          @db.VarChar(60)
+  fileSize       Int?
+  fileStatus     ChatFileStatus?
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
 }

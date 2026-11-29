@@ -11,7 +11,7 @@ export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 /** Every listed "starting at" price, in the order the site shows them. Labels are shared by the site and the admin form. */
 /** Services the admin can switch on and off. Off means hidden from the public site and refused by its forms; staff pages keep working. */
-export const SERVICE_KEYS = ["individualTax", "businessTax", "itin", "bookkeeping", "notary", "moneyTransfer", "shipping", "printing"] as const;
+export const SERVICE_KEYS = ["individualTax", "businessTax", "itin", "bookkeeping", "notary", "moneyTransfer", "shipping", "printing", "liveChat"] as const;
 export type ServiceKey = (typeof SERVICE_KEYS)[number];
 export const SERVICE_LABELS: Record<ServiceKey, string> = {
   individualTax: "Personal tax preparation",
@@ -22,6 +22,7 @@ export const SERVICE_LABELS: Record<ServiceKey, string> = {
   moneyTransfer: "Money transfer",
   shipping: "Shipping: United States ⇄ Niger",
   printing: "Printing, copies and scanning",
+  liveChat: "Live chat on the website",
 };
 export type ServiceSwitches = Record<ServiceKey, boolean>;
 
@@ -162,6 +163,7 @@ export const profileSchema = z.object({
     moneyTransfer: z.boolean(),
     shipping: z.boolean(),
     printing: z.boolean(),
+    liveChat: z.boolean(),
   }) satisfies z.ZodType<ServiceSwitches>,
   /** Master switch for shipping status emails; staff still choose per update. */
   shippingEmails: z.boolean(),
@@ -200,7 +202,7 @@ export const DEFAULT_PROFILE: BusinessProfile = {
   nigerOffice: { line1: "Quartier Plateau, Rue de la Sample", city: "Niamey", phone: "+227 20 00 00 00" },
   shippingRates: { usToNiger: { perLb: 8, minimum: 40 }, nigerToUs: { perLb: 10, minimum: 50 } },
   shippingEmails: true,
-  services: { individualTax: true, businessTax: true, itin: true, bookkeeping: true, notary: true, moneyTransfer: true, shipping: true, printing: true },
+  services: { individualTax: true, businessTax: true, itin: true, bookkeeping: true, notary: true, moneyTransfer: true, shipping: true, printing: true, liveChat: true },
   isSample: true,
 };
 

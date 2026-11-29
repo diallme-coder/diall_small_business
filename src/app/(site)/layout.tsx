@@ -5,12 +5,13 @@ import { PromoBanner } from "@/components/site/PromoBanner";
 import { SampleNotice } from "@/components/site/SampleNotice";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { ChatWidget } from "@/components/chat/ChatWidget";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 const archivo = Archivo({ subsets: ["latin"], variable: "--font-archivo", display: "swap" });
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  const { isSample } = await getBusiness();
+  const { isSample, services } = await getBusiness();
   return (
     <div className={`${inter.variable} ${archivo.variable} font-sans`}>
       <a
@@ -26,6 +27,7 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         {children}
       </main>
       <SiteFooter />
+      {services.liveChat && <ChatWidget />}
     </div>
   );
 }

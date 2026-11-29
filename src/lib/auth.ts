@@ -153,3 +153,11 @@ export async function requirePermission(permission: Permission): Promise<AppUser
   if (!can("CUSTOMER", permission) && staffMfaRequired() && !(await hasTwoFactor())) redirect("/staff-mfa");
   return user;
 }
+
+/** For JSON APIs: the signed-in staff member with two-step sign-in, or null (the caller answers 401/403). */
+export async function getStaffForApi(): Promise<AppUser | null> {
+  const user = await getCurrentUser();
+  if (!user || !isStaff(user)) return null;
+  if (staffMfaRequired() && !(await hasTwoFactor())) return null;
+  return user;
+}
