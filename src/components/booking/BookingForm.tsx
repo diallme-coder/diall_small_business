@@ -34,7 +34,7 @@ export function BookingForm({ hoursText, phone, phoneE164 }: BookingFormProps) {
   }
 
   if (result?.ok) {
-    return <Confirmation confirmation={result.data as BookingConfirmation} />;
+    return <Confirmation confirmation={result.data as BookingConfirmation} phone={phone} phoneE164={phoneE164} />;
   }
 
   const noTimes = date !== "" && !isLoading && !slotsError && slots.length === 0;
@@ -119,7 +119,7 @@ export function BookingForm({ hoursText, phone, phoneE164 }: BookingFormProps) {
   );
 }
 
-function Confirmation({ confirmation }: { confirmation: BookingConfirmation }) {
+function Confirmation({ confirmation, phone, phoneE164 }: { confirmation: BookingConfirmation; phone: string; phoneE164: string }) {
   return (
     <Card className="space-y-4" role="status">
       <h2 className="text-2xl font-bold text-ink">Appointment requested</h2>
