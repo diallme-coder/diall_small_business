@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { logInput, logOutput } from "@/lib/activity";
-import { getCurrentUser, isStaff } from "@/lib/auth";
+import { getStaffForApi } from "@/lib/auth";
 import { getBusiness } from "@/lib/business-settings";
 import { formatBusinessDate } from "@/lib/business-time";
 import { siteUrl } from "@/lib/email";
@@ -12,9 +12,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Sign in to print labels.");
-  if (!isStaff(user)) return jsonError(403, "Only staff can print labels.");
+  const user = await getStaffForApi();
+  if (!user) return jsonError(403, "Only staff with two-step sign-in can print labels.");
 
   const { id } = await params;
   const shipment = await db.shipment.findUnique({ where: { id } });

@@ -8,6 +8,8 @@ import { adminEmails } from "./env";
 import { isUniqueViolation } from "./prisma-errors";
 import { can, type Permission } from "./permissions";
 import { logActivity } from "./activity";
+import { jsonError } from "./http";
+import type { NextResponse } from "next/server";
 
 export type AppUser = User;
 
@@ -182,4 +184,22 @@ export async function getStaffForApi(): Promise<AppUser | null> {
   if (!user || !isStaff(user)) return null;
   if (staffMfaRequired() && !(await hasTwoFactor())) return null;
   return user;
+}
+
+export const MFA_REQUIRED_MESSAGE = "Staff need two-step sign-in to open customer records. Turn it on in your account settings, then try again.";
+
+export type ApiUser = { ok: true; user: AppUser } | { ok: false; response: NextResponse };
+
+/**
+ * For route handlers that serve customer records (documents, receipts, chat files). Customers need to be
+ * signed in. Staff and admins also need two-step sign-in, the same rule requireStaff applies to pages, so a
+ * password alone cannot reach customer files through an API address.
+ */
+export async function apiUser(): Promise<ApiUser> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, response: jsonError(401, "Please sign in.") };
+  if (isStaff(user) && staffMfaRequired() && !(await hasTwoFactor())) {
+    return { ok: false, response: jsonError(403, MFA_REQUIRED_MESSAGE) };
+  }
+  return { ok: true, user };
 }

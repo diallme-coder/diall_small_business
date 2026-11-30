@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { apiUser } from "@/lib/auth";
 import { presignUpload } from "@/lib/file-storage";
 import { jsonError, jsonResponse } from "@/lib/http";
 import { IMAGE_TYPES, isImageType, MAX_IMAGE_BYTES, titleFromFileName } from "@/lib/image-rules";
@@ -20,8 +20,9 @@ const bodySchema = z.object({
 
 /** Admins only: starts an image upload and returns a 5-minute upload link for exactly this file. */
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Please sign in.");
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
   if (!can(user.role, "images.manage")) return jsonError(403, "Only admins can upload images.");
   if (await recordHitAndCheckLimit(`image-upload:${user.id}`, 100, 10 * 60 * 1000)) {
     return jsonError(429, "Too many uploads. Please wait a few minutes and try again.");

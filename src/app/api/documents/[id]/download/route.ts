@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { apiUser } from "@/lib/auth";
 import { logInput, logOutput } from "@/lib/activity";
 import { clientIp } from "@/lib/rate-limit";
 import { openObject } from "@/lib/file-storage";
@@ -12,8 +12,9 @@ export const dynamic = "force-dynamic";
 /** Streams a private document to a signed-in user who may see it. The file has no public link of its own. */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Please sign in.");
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   const doc = await findAccessibleDocument(user, id);
   if (!doc || (doc.status !== "RECEIVED" && doc.status !== "REVIEWED")) return jsonError(404, "Document not found.");

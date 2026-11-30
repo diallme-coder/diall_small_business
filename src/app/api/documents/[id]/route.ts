@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { logInput, logOutput } from "@/lib/activity";
-import { getCurrentUser, isStaff } from "@/lib/auth";
+import { apiUser, isStaff } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
 import { deleteObject } from "@/lib/file-storage";
 import { jsonError, jsonResponse } from "@/lib/http";
@@ -13,8 +13,9 @@ const CUSTOMER_DELETABLE = ["PENDING_UPLOAD", "RECEIVED"];
 
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Please sign in.");
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   const doc = await findAccessibleDocument(user, id);
   if (!doc || doc.status === "DELETED") return jsonError(404, "Document not found.");

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { DocumentCategory } from "@prisma/client";
 import { db } from "@/lib/db";
-import { getCurrentUser, isStaff } from "@/lib/auth";
+import { apiUser, isStaff } from "@/lib/auth";
 import { clientIp, recordHitAndCheckLimit } from "@/lib/rate-limit";
 import { presignUpload } from "@/lib/file-storage";
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, isAllowedUploadType } from "@/lib/upload-rules";
@@ -27,8 +27,9 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Please sign in.");
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
   if (await recordHitAndCheckLimit(`doc-upload:${user.id}`, 30, 10 * 60 * 1000)) {
     return jsonError(429, "Too many uploads. Please wait a few minutes and try again.");
   }

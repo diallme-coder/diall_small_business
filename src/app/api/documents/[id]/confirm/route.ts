@@ -1,7 +1,7 @@
 import type { Document } from "@prisma/client";
 import { logInput, logOutput } from "@/lib/activity";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { apiUser } from "@/lib/auth";
 import { clientIp } from "@/lib/rate-limit";
 import { deleteObject, headObject, readObjectPrefix } from "@/lib/file-storage";
 import { isAllowedUploadType, matchesMagicBytes } from "@/lib/upload-rules";
@@ -21,8 +21,9 @@ async function rejectUpload(doc: Document, actorUserId: string, reviewNote: stri
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await getCurrentUser();
-  if (!user) return jsonError(401, "Please sign in.");
+  const auth = await apiUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   const doc = await findAccessibleDocument(user, id);
   if (!doc) return jsonError(404, "Document not found.");
