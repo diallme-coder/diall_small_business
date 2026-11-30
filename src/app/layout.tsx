@@ -7,14 +7,15 @@ import { themeCss } from "@/lib/appearance";
 import "./globals.css";
 
 // Every body and heading font an admin can choose. Each sets a CSS variable on <html>; themeCss picks one.
-const fontClasses = [
-  Inter({ subsets: ["latin"], variable: "--font-body-inter", display: "swap" }),
-  Source_Sans_3({ subsets: ["latin"], variable: "--font-body-sourcesans", display: "swap" }),
-  Lato({ subsets: ["latin"], weight: ["400", "700", "900"], variable: "--font-body-lato", display: "swap" }),
-  Archivo({ subsets: ["latin"], variable: "--font-display-archivo", display: "swap" }),
-  Montserrat({ subsets: ["latin"], variable: "--font-display-montserrat", display: "swap" }),
-  Merriweather({ subsets: ["latin"], weight: ["400", "700", "900"], variable: "--font-display-merriweather", display: "swap" }),
-]
+// Next.js requires each loader to be called at module scope and assigned to its own constant.
+const bodyInter = Inter({ subsets: ["latin"], variable: "--font-body-inter", display: "swap" });
+const bodySourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--font-body-sourcesans", display: "swap" });
+const bodyLato = Lato({ subsets: ["latin"], weight: ["400", "700", "900"], variable: "--font-body-lato", display: "swap" });
+const headingArchivo = Archivo({ subsets: ["latin"], variable: "--font-display-archivo", display: "swap" });
+const headingMontserrat = Montserrat({ subsets: ["latin"], variable: "--font-display-montserrat", display: "swap" });
+const headingMerriweather = Merriweather({ subsets: ["latin"], weight: ["400", "700", "900"], variable: "--font-display-merriweather", display: "swap" });
+
+const fontClasses = [bodyInter, bodySourceSans, bodyLato, headingArchivo, headingMontserrat, headingMerriweather]
   .map((font) => font.variable)
   .join(" ");
 
