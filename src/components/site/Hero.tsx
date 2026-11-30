@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 import { BUSINESS } from "@/lib/business";
+import { getAppearance } from "@/lib/appearance-store";
 import { getBusiness } from "@/lib/business-settings";
 import { anyTaxService } from "@/lib/business-profile";
 import { Container } from "./Container";
@@ -24,6 +25,7 @@ function HeroFact({ icon, children }: { icon: IconName; children: ReactNode }) {
 
 export async function Hero() {
   const business = await getBusiness();
+  const look = await getAppearance();
   const tax = anyTaxService(business.services);
   const shipping = business.services.shipping;
   return (
@@ -32,10 +34,10 @@ export async function Hero() {
         <div>
           <p className="rise text-sm font-bold uppercase tracking-[0.16em] text-signal-light">{business.address.city}, {business.address.state}</p>
           <h1 id="hero-heading" style={riseDelay(80)} className="rise mt-3 font-display text-4xl font-extrabold leading-[1.04] tracking-tight text-balance sm:text-5xl lg:text-6xl">
-            Tax Preparation &amp; Shipping Center
+            {look.heroHeadline || "Tax Preparation & Shipping Center"}
           </h1>
           <p style={riseDelay(160)} className="rise mt-5 max-w-xl text-lg text-on-navy sm:text-xl">
-            {[tax && "Fast Tax Filing", shipping && "Shipping Between the U.S. and Niger", "Professional Business Services"].filter(Boolean).join(", ")}
+            {look.heroTagline || [tax && "Fast Tax Filing", shipping && "Shipping Between the U.S. and Niger", "Professional Business Services"].filter(Boolean).join(", ")}
           </p>
           <div style={riseDelay(240)} className="rise mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
             {tax && <ButtonLink href="/book" size="lg" className="px-3! sm:px-6!">File Taxes</ButtonLink>}
@@ -62,7 +64,12 @@ export async function Hero() {
         <div style={riseDelay(200)} className="rise relative">
           <div aria-hidden="true" className="absolute -inset-3 rounded-[2rem] border-2 border-dashed border-kraft/60" />
           <div className="relative overflow-hidden rounded-3xl shadow-2xl ring-1 ring-white/15">
-            <CounterScene className="block h-auto w-full" />
+            {look.headerImageId ? (
+              // The chosen header picture; the business name is the alt text, since the picture is a photo of the office or the team.
+              <img src="/api/appearance/image/header" alt={business.name} className="block h-auto w-full object-cover" />
+            ) : (
+              <CounterScene className="block h-auto w-full" />
+            )}
           </div>
         </div>
       </Container>

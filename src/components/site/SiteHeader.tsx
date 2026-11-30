@@ -3,7 +3,7 @@ import { Show, UserButton } from "@clerk/nextjs";
 import { ButtonLink } from "@/components/ui";
 import { getBusiness } from "@/lib/business-settings";
 import { AuthLinks } from "./AuthLinks";
-import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import { Container } from "./Container";
 import { Icon } from "./Icon";
 import { MobileMenu } from "./MobileMenu";
@@ -19,7 +19,7 @@ export async function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center gap-2">
         <Link href="/" className={`-ml-1 flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-1 ${focusRing}`}>
-          <BrandMark className="size-9 flex-none" />
+          <BrandLogo className="size-9 flex-none" />
           <span className="font-display text-[15px] font-extrabold leading-tight tracking-tight text-navy sm:text-lg">{business.name}</span>
         </Link>
 

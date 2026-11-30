@@ -11,24 +11,26 @@ import { ShippingSection } from "@/components/site/ShippingSection";
 import { TaxServices } from "@/components/site/TaxServices";
 import { UploadSection } from "@/components/site/UploadSection";
 import { anyTaxService } from "@/lib/business-profile";
+import { getAppearance } from "@/lib/appearance-store";
 import { getBusiness } from "@/lib/business-settings";
 
 export default async function HomePage() {
   const { services } = await getBusiness();
+  const { sections } = await getAppearance();
   const tax = anyTaxService(services);
   return (
     <>
       <Hero />
-      <PromoHighlights />
+      {sections.promotions && <PromoHighlights />}
       <TaxServices />
       {services.shipping && <ShippingSection />}
       {tax && <BookingSection />}
       {tax && <UploadSection />}
       {services.individualTax && <RefundSection />}
-      <ReceiptsSection />
-      <CommunitySection />
-      <FaqPreview />
-      <NewsletterSection />
+      {sections.receipts && <ReceiptsSection />}
+      {sections.community && <CommunitySection />}
+      {sections.faq && <FaqPreview />}
+      {sections.newsletter && <NewsletterSection />}
       <ContactSection />
     </>
   );

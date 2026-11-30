@@ -3,7 +3,7 @@ import { BUSINESS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
 import { anyTaxService, type ServiceSwitches } from "@/lib/business-profile";
 import { DISCLAIMERS } from "@/lib/disclaimers";
-import { BrandMark } from "./BrandMark";
+import { BrandLogo } from "./BrandLogo";
 import { BusinessHours } from "./BusinessHours";
 import { Container } from "./Container";
 import { contactLinks } from "./contact-links";
@@ -62,7 +62,7 @@ export async function SiteFooter() {
       <Container className="grid gap-10 py-14 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.2fr]">
         <div>
           <div className="flex items-center gap-3">
-            <BrandMark className="size-10 flex-none" />
+            <BrandLogo className="size-10 flex-none" />
             <p className="font-display text-xl font-extrabold leading-tight">{business.name}</p>
           </div>
           <address className="mt-5 space-y-1 not-italic text-on-navy">

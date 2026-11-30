@@ -18,6 +18,7 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin/users", label: "Users & roles", group: "Settings", needs: "users.manageRoles" },
   { href: "/admin/activity", label: "Activity history", group: "Settings", needs: "activity.view" },
   { href: "/admin/settings", label: "Business settings", group: "Settings", needs: "settings.manage" },
+  { href: "/admin/appearance", label: "Website appearance", group: "Settings", needs: "settings.manage" },
   { href: "/dashboard", label: "My account", exact: true, group: "Account" },
 ];
 
