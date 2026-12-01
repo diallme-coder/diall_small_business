@@ -3,6 +3,7 @@ import { CommunitySection } from "@/components/site/CommunitySection";
 import { ContactSection } from "@/components/site/ContactSection";
 import { FaqPreview } from "@/components/site/FaqPreview";
 import { Hero } from "@/components/site/Hero";
+import { HowItWorks } from "@/components/site/HowItWorks";
 import { NewsletterSection } from "@/components/site/NewsletterSection";
 import { PromoHighlights } from "@/components/site/PromoHighlights";
 import { ReceiptsSection } from "@/components/site/ReceiptsSection";
@@ -23,6 +24,7 @@ export default async function HomePage() {
     <>
       <Hero />
       <ServicesAtAGlance />
+      {tax && <HowItWorks />}
       {sections.promotions && <PromoHighlights />}
       <TaxServices />
       {services.shipping && <ShippingSection />}
