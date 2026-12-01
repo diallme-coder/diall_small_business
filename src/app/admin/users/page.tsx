@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Prisma, Role } from "@prisma/client";
 import { db } from "@/lib/db";
 import { isAdminEmail, requirePermission } from "@/lib/auth";
-import { formatBusinessDate } from "@/lib/business-time";
+import { formatBusinessDate, formatBusinessDateTime } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { ROLE_DESCRIPTION, ROLE_LABEL, ROLES } from "@/lib/permissions";
 import { Badge, Button, EmptyState, Field, Input, PageHeader, Select, TableWrap } from "@/components/ui";
@@ -29,7 +29,16 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       where,
       orderBy: [{ role: "desc" }, { createdAt: "desc" }],
       take: 200,
-      select: { id: true, email: true, role: true, createdAt: true, customer: { select: { firstName: true, lastName: true } } },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        status: true,
+        logoutAt: true,
+        createdAt: true,
+        customer: { select: { firstName: true, lastName: true } },
+        signIns: { orderBy: { createdAt: "desc" }, take: 1, select: { ip: true, country: true, createdAt: true } },
+      },
     }),
     db.user.groupBy({ by: ["role"], _count: true }),
   ]);
@@ -81,6 +90,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 <th scope="col" className="px-4 py-3">Name</th>
                 <th scope="col" className="px-4 py-3">Joined</th>
                 <th scope="col" className="px-4 py-3">Role</th>
+                <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Last sign-in</th>
                 <th scope="col" className="px-4 py-3">Change role</th>
               </tr>
             </thead>
@@ -100,6 +111,24 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                     <td className="px-4 py-3 whitespace-nowrap">{formatBusinessDate(u.createdAt)}</td>
                     <td className="px-4 py-3">
                       <Badge tone={tone[u.role]}>{ROLE_LABEL[u.role]}</Badge>
+                    </td>
+                    <td className="px-4 py-3">
+                      {u.status === "INACTIVE" ? <Badge tone="danger">Inactive</Badge> : <Badge tone="success">Active</Badge>}
+                      {u.logoutAt && <p className="mt-1 text-xs text-ink-muted">Signs out {formatBusinessDateTime(u.logoutAt)}</p>}
+                      <Link href={`/admin/users/${u.id}`} className="mt-1 block text-xs font-semibold text-navy underline">
+                        Manage access
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-ink-muted">
+                      {u.signIns[0] ? (
+                        <>
+                          <span className="block font-mono text-ink">{u.signIns[0].ip}</span>
+                          <span className="block">{u.signIns[0].country ?? "Unknown country"}</span>
+                          <span className="block text-xs">{formatBusinessDate(u.signIns[0].createdAt)}</span>
+                        </>
+                      ) : (
+                        "None yet"
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <RoleSelect userId={u.id} email={u.email} role={u.role} locked={locked} />

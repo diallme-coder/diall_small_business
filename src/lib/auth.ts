@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role, User } from "@prisma/client";
+import { clientIp } from "./rate-limit";
 import { db } from "./db";
 import { adminEmails } from "./env";
 import { isUniqueViolation } from "./prisma-errors";
@@ -92,6 +94,8 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   if (!clerkId) return null;
 
   const existing = await db.user.findUnique({ where: { clerkId } });
+  // Inactive users, and users whose scheduled sign-out time has passed, are treated as signed out.
+  if (existing && isBlocked(existing)) return null;
   if (existing) return noteSignIn(await promoteIfListedAdmin(existing), sessionId, false);
 
   const identity = await verifiedClerkIdentity(clerkId);
@@ -100,12 +104,19 @@ export const getCurrentUser = cache(async (): Promise<AppUser | null> => {
   return noteSignIn(created, sessionId, true);
 });
 
-/** Records each new sign-in (a Clerk session not seen before) once in the activity history. */
+function isBlocked(user: { status: string; logoutAt: Date | null }): boolean {
+  return user.status === "INACTIVE" || (user.logoutAt !== null && user.logoutAt <= new Date());
+}
+
+/** Records each new sign-in (a Clerk session not seen before) once in the activity history, with its IP and country. */
 async function noteSignIn(user: AppUser, sessionId: string | null | undefined, isNew: boolean): Promise<AppUser> {
   if (!sessionId || user.lastSessionId === sessionId) return user;
   // Only the request that moves lastSessionId records the event, so parallel requests log it once.
   const { count } = await db.user.updateMany({ where: { id: user.id, OR: [{ lastSessionId: null }, { lastSessionId: { not: sessionId } }] }, data: { lastSessionId: sessionId } });
   if (count === 1) {
+    // Vercel sets the country of the request; kept as a two-letter code, one row per sign-in.
+    const country = (await headers()).get("x-vercel-ip-country")?.trim().slice(0, 2).toUpperCase() || null;
+    await db.signInRecord.create({ data: { userId: user.id, clerkSessionId: sessionId.slice(0, 100), ip: (await clientIp()).slice(0, 64), country } });
     await logActivity({
       actor: user,
       kind: "access",

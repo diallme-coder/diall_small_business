@@ -41,6 +41,7 @@ export default async function PrivacyPage() {
           <li><strong>Tax information:</strong> the documents you upload or bring (for example W-2s, 1099s, a driver license or passport, business records) and the information on your tax return.</li>
           <li><strong>Payment records:</strong> invoices, receipts and payment status. Card payments are handled by our payment processor, Stripe; we never receive or store your full card number.</li>
           <li><strong>Shipping details:</strong> sender and recipient names and addresses, package details and tracking numbers.</li>
+          <li><strong>Sign-in records:</strong> when you sign in to your account, the IP address and country the sign-in came from. We keep these records for one year, then delete them. Staff use them to check who is signed in and to protect accounts.</li>
           <li><strong>Messages and quote requests</strong> you send us, and your email if you join our newsletter.</li>
           <li><strong>Live chat:</strong> the messages and any files you send in our website chat. Our staff read them to help you. You can send files only after a staff member turns that on for your chat.</li>
           <li><strong>Activity records:</strong> when you sign in, and what you change, upload or download on this site (for example booking an appointment or downloading a receipt), with the time and your IP address. Only our administrators can see them, to keep accounts and documents secure. We keep them for two years.</li>

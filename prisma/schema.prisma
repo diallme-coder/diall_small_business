@@ -45,8 +45,33 @@ model User {
   activity          AuditEvent[]
   // The Clerk session last seen, so each new sign-in is recorded once in the activity history.
   lastSessionId     String?             @db.VarChar(100)
+  // Inactive users cannot sign in (also banned in Clerk). Staff set this in Admin → Users.
+  status            UserStatus          @default(ACTIVE)
+  // When set, the user is signed out and deactivated at this time by the session sweep.
+  logoutAt          DateTime?
+  signIns           SignInRecord[]
 
   @@index([email])
+  @@index([logoutAt])
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// One row per new sign-in: the IP address and country it came from. Kept for one year, then deleted.
+model SignInRecord {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clerkSessionId String   @db.VarChar(100)
+  ip             String   @db.VarChar(64)
+  country        String?  @db.VarChar(2)
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 // A client of the business — walk-in or online. Staff can add, edit and delete them.
