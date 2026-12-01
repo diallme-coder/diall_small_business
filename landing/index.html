@@ -317,15 +317,15 @@
             <li>🕘 [Opening hours]</li>
           </ul>
         </div>
-        <form class="form" onsubmit="event.preventDefault(); this.querySelector('[data-thanks]').hidden = false; this.reset();">
+        <form class="form" id="contact-form">
           <label>Name
-            <input required type="text" autocomplete="name" />
+            <input name="name" required type="text" autocomplete="name" />
           </label>
           <label>Phone or email
-            <input required type="text" autocomplete="email" />
+            <input name="phone" required type="text" autocomplete="email" />
           </label>
           <label>Service
-            <select>
+            <select name="service">
               <option>Personal tax preparation</option>
               <option>Business tax &amp; bookkeeping</option>
               <option>ITIN application help</option>
@@ -335,7 +335,7 @@
             </select>
           </label>
           <label>Message
-            <textarea rows="3" maxlength="500"></textarea>
+            <textarea name="message" rows="3" maxlength="500"></textarea>
           </label>
           <button type="submit" class="btn btn--signal">Send request</button>
           <p data-thanks hidden class="thanks">Thank you. We'll contact you soon.</p>
@@ -351,6 +351,23 @@
 
   <script>
     document.getElementById("year").textContent = new Date().getFullYear();
+
+    // Opens the visitor's email app with the request filled in, addressed to the office.
+    // Nothing is sent from this page itself; the visitor presses Send in their own mail app.
+    document.getElementById("contact-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      const data = new FormData(this);
+      const subject = "Website request: " + data.get("service");
+      const body = [
+        "Name: " + data.get("name"),
+        "Phone or email: " + data.get("phone"),
+        "Service: " + data.get("service"),
+        "",
+        data.get("message"),
+      ].join("\n");
+      window.location.href = "mailto:diallohella@gmail.com?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(body);
+      this.querySelector("[data-thanks]").hidden = false;
+    });
   </script>
 </body>
 </html>
