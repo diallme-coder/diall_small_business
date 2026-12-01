@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Design tokens. Utility names (bg-navy, text-ink, border-line…) are a contract used across the app. */
+@theme {
+  --color-paper: #ffffff;
+  --color-mist: #f3f6fa;
+  --color-ink: #0f1b2d;
+  --color-ink-muted: #4a5a70;
+  --color-line: #dfe5ee;
+  --color-line-strong: #b8c3d3;
+  --color-navy: #12305a;
+  --color-navy-dark: #0b1f3d;
+  --color-navy-50: #eaf0f8;
+  --color-kraft: #c9965a;
+  --color-kraft-light: #f4e7d6;
+  --color-signal: #d24a24;
+  --color-signal-dark: #b13b19;
+  /* Added by the marketing site: AA-safe button hover, accents on navy, tan text, light navy, text on navy. */
+  --color-signal-deep: #962f12;
+  --color-signal-light: #ff8a63;
+  --color-kraft-ink: #7d4f1c;
+  --color-navy-mid: #234d86;
+  --color-on-navy: #c9d6ee;
+}
+
+/* Fonts: the root layout loads every choice; --font-body and --font-heading pick one (the saved look sets them too). */
+@theme inline {
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-heading), "Arial Black", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --font-body: var(--font-body-inter);
+  --font-heading: var(--font-display-archivo);
+}
+
+html {
+  scroll-padding-top: 5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Airmail-style edge: the brand's parcel-border device, used under the hero and above the footer. */
+.airmail-edge {
+  height: 10px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-signal) 0 14px,
+    #ffffff 14px 28px,
+    var(--color-navy-mid) 28px 42px,
+    #ffffff 42px 56px
+  );
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--rise-delay, 0ms);
+  }
+}
+
+/* The FAQ item a link points to (e.g. /faq#bring) stands out until the user moves on. */
+details:target {
+  outline: 3px solid var(--color-signal);
+  outline-offset: -3px;
+}

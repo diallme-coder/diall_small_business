@@ -1,0 +1,63 @@
+import type { NextConfig } from "next";
+
+const isProduction = process.env.NODE_ENV === "production";
+// The Clerk Frontend API host (custom domain in production), e.g. https://clerk.yourdomain.com.
+// The Clerk publishable key is pk_test_/pk_live_ + base64("<frontend-api-host>$"), so the CSP can
+// allow the right host without another variable. NEXT_PUBLIC_CLERK_FAPI_URL still overrides it.
+function clerkFrontendApiFromKey(key: string | undefined): string {
+  const encoded = key?.replace(/^pk_(test|live)_/, "");
+  if (!encoded) return "";
+  try {
+    const host = Buffer.from(encoded, "base64").toString("utf8").replace(/\$$/, "");
+    return /^[a-z0-9.-]+$/i.test(host) ? `https://${host}` : "";
+  } catch {
+    return "";
+  }
+}
+const clerkFrontendApi =
+  process.env.NEXT_PUBLIC_CLERK_FAPI_URL ?? clerkFrontendApiFromKey(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
+
+const clerk = ["https://*.clerk.accounts.dev", clerkFrontendApi];
+const turnstile = "https://challenges.cloudflare.com";
+// Clerk Protect (sign-up bot protection) loads its scripts from here and probes on several ports.
+const clerkProtect = "https://*.protect.clerk.com";
+const clerkProtectProbes = "https://*.protect.clerk.com:*";
+
+function buildContentSecurityPolicy(): string {
+  const directives: Record<string, string[]> = {
+    "default-src": ["'self'"],
+    // Next.js inlines bootstrap scripts; 'unsafe-eval' is only needed by the dev server.
+    "script-src": ["'self'", "'unsafe-inline'", ...(isProduction ? [] : ["'unsafe-eval'"]), ...clerk, turnstile, clerkProtect],
+    "connect-src": ["'self'", ...clerk, clerkProtect, clerkProtectProbes, "https://vercel.com", "https://*.blob.vercel-storage.com", "https://clerk-telemetry.com"],
+    "img-src": ["'self'", "data:", "blob:", "https://img.clerk.com"],
+    "style-src": ["'self'", "'unsafe-inline'"],
+    "font-src": ["'self'", "data:"],
+    "frame-src": ["https://www.google.com", turnstile, ...clerk, clerkProtect],
+    "worker-src": ["'self'", "blob:"],
+    "object-src": ["'none'"],
+    "base-uri": ["'self'"],
+    "form-action": ["'self'"],
+    "frame-ancestors": ["'none'"],
+  };
+  const lines = Object.entries(directives).map(([name, sources]) => `${name} ${sources.filter(Boolean).join(" ")}`);
+  if (isProduction) lines.push("upgrade-insecure-requests");
+  return lines.join("; ");
+}
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: buildContentSecurityPolicy() },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;

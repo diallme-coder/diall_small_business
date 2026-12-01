@@ -1,0 +1,101 @@
+import { z } from "zod";
+
+// The look of the site: colors, fonts, hero text, which home-page sections show, and approved logo and
+// header images. Pure and client-safe, so the admin preview and the server share one set of rules.
+// Defaults reproduce the original design exactly, so an untouched site looks as it always did.
+
+/** Brand colors an admin can change. Each maps to a Tailwind theme token in globals.css. */
+export const COLOR_TOKENS = [
+  { key: "navy", cssVar: "--color-navy", label: "Main blue (header, buttons)", fallback: "#12305a" },
+  { key: "navyDark", cssVar: "--color-navy-dark", label: "Dark blue (hero background)", fallback: "#0b1f3d" },
+  { key: "navyMid", cssVar: "--color-navy-mid", label: "Mid blue (accents)", fallback: "#234d86" },
+  { key: "signal", cssVar: "--color-signal", label: "Accent orange (highlights)", fallback: "#d24a24" },
+  { key: "signalDark", cssVar: "--color-signal-dark", label: "Accent orange, dark (button hover)", fallback: "#b13b19" },
+  { key: "kraft", cssVar: "--color-kraft", label: "Kraft tan (decoration)", fallback: "#c9965a" },
+  { key: "ink", cssVar: "--color-ink", label: "Body text", fallback: "#0f1b2d" },
+  { key: "paper", cssVar: "--color-paper", label: "Page background", fallback: "#ffffff" },
+] as const;
+export type ColorKey = (typeof COLOR_TOKENS)[number]["key"];
+
+/** Font choices. Each key is loaded in the root layout under the matching CSS variable. */
+export const BODY_FONTS = { inter: "Inter", sourcesans: "Source Sans 3", lato: "Lato" } as const;
+export const DISPLAY_FONTS = { archivo: "Archivo", montserrat: "Montserrat", merriweather: "Merriweather" } as const;
+export type BodyFontKey = keyof typeof BODY_FONTS;
+export type DisplayFontKey = keyof typeof DISPLAY_FONTS;
+
+/** Home-page sections that can be hidden. Services, booking and uploads stay on: they follow the service switches. */
+export const SECTION_LABELS = {
+  promotions: "Promotion highlights",
+  receipts: "Receipts and invoices",
+  community: "Community section",
+  faq: "FAQ preview",
+  newsletter: "Newsletter sign-up",
+} as const;
+export type SectionKey = keyof typeof SECTION_LABELS;
+
+export const HERO_HEADLINE_DEFAULT = "Tax Preparation & Shipping Center";
+export const MAX_HEADLINE = 80;
+export const MAX_TAGLINE = 160;
+
+export type Appearance = {
+  colors: Record<ColorKey, string>;
+  bodyFont: BodyFontKey;
+  displayFont: DisplayFontKey;
+  /** Empty means the default headline or tagline. */
+  heroHeadline: string;
+  heroTagline: string;
+  sections: Record<SectionKey, boolean>;
+  /** Approved library image shown in the header in place of the logo mark, or null. */
+  logoImageId: string | null;
+  /** Approved library image shown in the hero in place of the illustration, or null. */
+  headerImageId: string | null;
+};
+
+export const DEFAULT_APPEARANCE: Appearance = {
+  colors: Object.fromEntries(COLOR_TOKENS.map((t) => [t.key, t.fallback])) as Record<ColorKey, string>,
+  bodyFont: "inter",
+  displayFont: "archivo",
+  heroHeadline: "",
+  heroTagline: "",
+  sections: { promotions: true, receipts: true, community: true, faq: true, newsletter: true },
+  logoImageId: null,
+  headerImageId: null,
+};
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit color such as #12305a.");
+const imageId = z.string().regex(/^[A-Za-z0-9_-]{4,40}$/, "Pick an image from the list.");
+
+export const appearanceSchema = z.object({
+  colors: z.object(Object.fromEntries(COLOR_TOKENS.map((t) => [t.key, hexColor])) as Record<ColorKey, z.ZodString>),
+  bodyFont: z.enum(Object.keys(BODY_FONTS) as [BodyFontKey, ...BodyFontKey[]], { error: "Choose a body font from the list." }),
+  displayFont: z.enum(Object.keys(DISPLAY_FONTS) as [DisplayFontKey, ...DisplayFontKey[]], { error: "Choose a heading font from the list." }),
+  heroHeadline: z.string().trim().max(MAX_HEADLINE, `Use ${MAX_HEADLINE} characters or fewer.`),
+  heroTagline: z.string().trim().max(MAX_TAGLINE, `Use ${MAX_TAGLINE} characters or fewer.`),
+  sections: z.object(Object.fromEntries(Object.keys(SECTION_LABELS).map((k) => [k, z.boolean()])) as Record<SectionKey, z.ZodBoolean>),
+  logoImageId: imageId.nullable(),
+  headerImageId: imageId.nullable(),
+});
+
+/** The saved look, or the defaults when nothing valid is saved. */
+export function parseStoredAppearance(raw: unknown): Appearance {
+  const parsed = appearanceSchema.safeParse(raw);
+  return parsed.success ? (parsed.data as Appearance) : DEFAULT_APPEARANCE;
+}
+
+/**
+ * The CSS that applies a look to every page: color tokens and font variables on :root. Values come only from
+ * the validated schema above (hex colors and fixed font keys), so nothing stored can inject markup.
+ */
+export function themeCss(look: Appearance): string {
+  const colors = COLOR_TOKENS.map((t) => `${t.cssVar}:${look.colors[t.key]};`).join("");
+  return `:root{${colors}--font-body:var(--font-body-${look.bodyFont});--font-heading:var(--font-display-${look.displayFont});}`;
+}
+
+/** Inline custom properties for a preview box, so it shows a draft without changing the live site. */
+export function previewStyle(look: Appearance): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const t of COLOR_TOKENS) vars[t.cssVar] = look.colors[t.key];
+  vars["--font-body"] = `var(--font-body-${look.bodyFont})`;
+  vars["--font-heading"] = `var(--font-display-${look.displayFont})`;
+  return vars;
+}

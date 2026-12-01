@@ -1,0 +1,272 @@
+"use client";
+
+import { useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { publishAppearance, resetAppearance, saveAppearanceDraft } from "@/app/actions/appearance";
+import { ActionNotice, fieldError } from "@/components/forms/action-runner";
+import { Button, Card, Field, Input, Select } from "@/components/ui";
+import { BrandMark } from "@/components/site/BrandMark";
+import type { ActionResult } from "@/lib/action-result";
+import {
+  BODY_FONTS,
+  COLOR_TOKENS,
+  DEFAULT_APPEARANCE,
+  DISPLAY_FONTS,
+  HERO_HEADLINE_DEFAULT,
+  MAX_HEADLINE,
+  MAX_TAGLINE,
+  SECTION_LABELS,
+  previewStyle,
+  type Appearance,
+  type BodyFontKey,
+  type ColorKey,
+  type DisplayFontKey,
+  type SectionKey,
+} from "@/lib/appearance";
+
+export type ImageOption = { id: string; title: string; altText: string };
+
+const DEFAULT_TAGLINE = "Fast Tax Filing, Shipping Between the U.S. and Niger, Professional Business Services";
+
+export function AppearanceForm({ initial, images, businessName }: { initial: Appearance; images: ImageOption[]; businessName: string }) {
+  const [look, setLook] = useState<Appearance>(initial);
+  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const setColor = (key: ColorKey, value: string) => setLook((prev) => ({ ...prev, colors: { ...prev.colors, [key]: value } }));
+  const setSection = (key: SectionKey, value: boolean) => setLook((prev) => ({ ...prev, sections: { ...prev.sections, [key]: value } }));
+  const update = <K extends keyof Appearance>(key: K, value: Appearance[K]) => setLook((prev) => ({ ...prev, [key]: value }));
+
+  function saveDraft() {
+    startTransition(async () => setResult(await saveAppearanceDraft(look)));
+  }
+
+  function publish() {
+    if (!window.confirm("Publish this look to the website now? Visitors will see it right away.")) return;
+    startTransition(async () => {
+      // Publishing always uses the saved draft, so save the current form first.
+      const saved = await saveAppearanceDraft(look);
+      if (!saved.ok) {
+        setResult(saved);
+        return;
+      }
+      setResult(await publishAppearance());
+    });
+  }
+
+  function reset() {
+    if (!window.confirm("Put the original design back? This replaces the live look and the draft.")) return;
+    startTransition(async () => {
+      const outcome = await resetAppearance();
+      setResult(outcome);
+      if (outcome.ok) setLook(DEFAULT_APPEARANCE);
+    });
+  }
+
+  const vars = previewStyle(look) as CSSProperties;
+  const headline = look.heroHeadline || HERO_HEADLINE_DEFAULT;
+  const tagline = look.heroTagline || DEFAULT_TAGLINE;
+  const shownSections = (Object.keys(SECTION_LABELS) as SectionKey[]).filter((key) => look.sections[key]);
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
+      <div className="space-y-6">
+        <ActionNotice result={result} />
+
+        <Card className="space-y-5">
+          <h2 className="font-display text-lg font-bold text-navy">Colors</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            {COLOR_TOKENS.map((token) => (
+              <Field key={token.key} id={`color-${token.key}`} label={token.label} error={fieldError(result, `colors.${token.key}`)}>
+                <div className="flex items-center gap-3">
+                  <input
+                    id={`color-${token.key}`}
+                    type="color"
+                    value={look.colors[token.key]}
+                    onChange={(e) => setColor(token.key, e.target.value)}
+                    className="h-11 w-14 cursor-pointer rounded-lg border border-line-strong bg-white p-1"
+                  />
+                  <span className="font-mono text-sm text-ink-muted">{look.colors[token.key]}</span>
+                </div>
+              </Field>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="space-y-5">
+          <h2 className="font-display text-lg font-bold text-navy">Fonts</h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field id="bodyFont" label="Body text font" error={fieldError(result, "bodyFont")}>
+              <Select id="bodyFont" value={look.bodyFont} onChange={(e) => update("bodyFont", e.target.value as BodyFontKey)}>
+                {(Object.entries(BODY_FONTS) as Array<[BodyFontKey, string]>).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="displayFont" label="Heading font" error={fieldError(result, "displayFont")}>
+              <Select id="displayFont" value={look.displayFont} onChange={(e) => update("displayFont", e.target.value as DisplayFontKey)}>
+                {(Object.entries(DISPLAY_FONTS) as Array<[DisplayFontKey, string]>).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        </Card>
+
+        <Card className="space-y-5">
+          <h2 className="font-display text-lg font-bold text-navy">Home page text</h2>
+          <Field id="heroHeadline" label="Headline" hint={`Leave empty to use “${HERO_HEADLINE_DEFAULT}”.`} error={fieldError(result, "heroHeadline")}>
+            <Input id="heroHeadline" value={look.heroHeadline} maxLength={MAX_HEADLINE} onChange={(e) => update("heroHeadline", e.target.value)} />
+            <CharCount value={look.heroHeadline} max={MAX_HEADLINE} />
+          </Field>
+          <Field id="heroTagline" label="Tagline" hint="Leave empty to use the services list." error={fieldError(result, "heroTagline")}>
+            <Input id="heroTagline" value={look.heroTagline} maxLength={MAX_TAGLINE} onChange={(e) => update("heroTagline", e.target.value)} />
+            <CharCount value={look.heroTagline} max={MAX_TAGLINE} />
+          </Field>
+        </Card>
+
+        <Card className="space-y-4">
+          <fieldset className="space-y-3">
+            <legend className="font-display text-lg font-bold text-navy">Home page sections</legend>
+            <p className="text-sm text-ink-muted">Turn off a section to hide it from the home page. Services, booking and uploads follow the services switches in Business settings.</p>
+            {(Object.keys(SECTION_LABELS) as SectionKey[]).map((key) => (
+              <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-1 focus-within:outline-3 focus-within:outline-signal">
+                <input type="checkbox" checked={look.sections[key]} onChange={(e) => setSection(key, e.target.checked)} className="size-5 accent-navy" />
+                <span>{SECTION_LABELS[key]}</span>
+              </label>
+            ))}
+          </fieldset>
+        </Card>
+
+        <Card className="space-y-6">
+          <ImagePicker
+            name="logoImageId"
+            legend="Logo"
+            hint="Shown in the header and footer in place of the default mark. Use a square picture with a plain background."
+            value={look.logoImageId}
+            images={images}
+            onChange={(id) => update("logoImageId", id)}
+            error={fieldError(result, "logoImageId")}
+          />
+          <ImagePicker
+            name="headerImageId"
+            legend="Header picture"
+            hint="Shown on the home page in place of the illustration."
+            value={look.headerImageId}
+            images={images}
+            onChange={(id) => update("headerImageId", id)}
+            error={fieldError(result, "headerImageId")}
+          />
+        </Card>
+
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" variant="secondary" onClick={saveDraft} disabled={pending}>
+            Save draft
+          </Button>
+          <Button type="button" onClick={publish} disabled={pending}>
+            Publish to website
+          </Button>
+          <Button type="button" variant="secondary" onClick={reset} disabled={pending}>
+            Reset to original design
+          </Button>
+        </div>
+      </div>
+
+      <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
+        <h2 className="font-display text-lg font-bold text-navy">Preview</h2>
+        <p className="text-sm text-ink-muted">This shows your draft. The website changes only when you publish.</p>
+        <div style={vars} className="overflow-hidden rounded-2xl border border-line bg-paper font-sans text-ink shadow-sm">
+          <div className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
+            {look.logoImageId ? (
+              <img src={`/api/images/${look.logoImageId}`} alt="" className="size-9 rounded-lg object-contain" />
+            ) : (
+              <BrandMark className="size-9" />
+            )}
+            <span className="font-display text-base font-extrabold text-navy">{businessName}</span>
+          </div>
+          <div className="bg-navy-dark px-5 py-6 text-white">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-kraft">Bronx, NY</p>
+            <p className="mt-2 font-display text-2xl font-extrabold leading-tight">{headline}</p>
+            <p className="mt-2 text-sm text-[#c9d6ee]">{tagline}</p>
+            <span className="mt-4 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-bold text-white">File Taxes</span>
+            {look.headerImageId && <p className="mt-3 text-xs text-[#c9d6ee]">Header picture: shown in place of the illustration.</p>}
+          </div>
+          <div className="space-y-2 p-5">
+            <p className="font-display text-sm font-bold text-navy">Sections on the home page</p>
+            {shownSections.length === 0 ? (
+              <p className="text-sm text-ink-muted">Only the required sections will show.</p>
+            ) : (
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {shownSections.map((key) => (
+                  <li key={key}>{SECTION_LABELS[key]}</li>
+                ))}
+              </ul>
+            )}
+            <p className="pt-2 text-sm text-ink-muted">Sample text in the body font. Headings use the heading font.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CharCount({ value, max }: { value: string; max: number }) {
+  return (
+    <p className="text-xs text-ink-muted">
+      {value.length} of {max} characters
+    </p>
+  );
+}
+
+function ImagePicker({
+  name,
+  legend,
+  hint,
+  value,
+  images,
+  onChange,
+  error,
+}: {
+  name: string;
+  legend: string;
+  hint: string;
+  value: string | null;
+  images: ImageOption[];
+  onChange: (id: string | null) => void;
+  error?: string;
+}): ReactNode {
+  const option = "flex cursor-pointer flex-col gap-2 rounded-xl border p-2 focus-within:outline-3 focus-within:outline-signal";
+  return (
+    <fieldset className="space-y-3">
+      <legend className="font-display text-lg font-bold text-navy">{legend}</legend>
+      <p className="text-sm text-ink-muted">{hint}</p>
+      {error && <p className="text-sm font-semibold text-signal-deep">{error}</p>}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <label className={`${option} ${value === null ? "border-navy bg-navy-50" : "border-line"}`}>
+          <input type="radio" name={name} checked={value === null} onChange={() => onChange(null)} className="sr-only" />
+          <span className="grid h-20 place-items-center rounded-lg bg-mist text-sm text-ink-muted">Default</span>
+          <span className="text-xs font-semibold">No picture</span>
+        </label>
+        {images.map((image) => (
+          <label key={image.id} className={`${option} ${value === image.id ? "border-navy bg-navy-50" : "border-line"}`}>
+            <input type="radio" name={name} value={image.id} checked={value === image.id} onChange={() => onChange(image.id)} className="sr-only" />
+            <img src={`/api/images/${image.id}`} alt={image.altText} loading="lazy" className="h-20 w-full rounded-lg bg-mist object-contain" />
+            <span className="truncate text-xs font-semibold">{image.title}</span>
+          </label>
+        ))}
+      </div>
+      {images.length === 0 && (
+        <p className="text-sm text-ink-muted">
+          No approved pictures yet. Upload and approve them in the{" "}
+          <a href="/admin/images" className="font-semibold text-navy underline underline-offset-2">
+            Image library
+          </a>
+          , then come back here.
+        </p>
+      )}
+    </fieldset>
+  );
+}

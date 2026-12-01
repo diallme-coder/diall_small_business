@@ -1,0 +1,687 @@
+// Data model for Diall Tax & Ship Center.
+// Sensitive-data rule: never add columns for SSN, ITIN, bank account or card numbers.
+// Tax documents live in a private Vercel Blob store; this database stores only metadata.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Connection strings use the names the Supabase–Vercel integration syncs automatically:
+// POSTGRES_PRISMA_URL = pooled (transaction mode) for the app; POSTGRES_URL_NON_POOLING = direct/session
+// for migrations. src/lib/db.ts adds pgbouncer=true when the pooled URL lacks it.
+datasource db {
+  provider  = "postgresql"
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
+}
+
+// ─── People ────────────────────────────────────────────────────────────────
+
+enum Role {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+// A login (Clerk). Linked to a Customer record by email on first sign-in.
+model User {
+  id         String    @id @default(cuid())
+  clerkId    String    @unique
+  email      String
+  role       Role      @default(CUSTOMER)
+  customerId String?   @unique
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  documentsUploaded Document[]          @relation("DocumentUploader")
+  documentLogs      DocumentAccessLog[]
+  invoicesCreated   Invoice[]           @relation("InvoiceCreator")
+  shipmentsCreated  Shipment[]          @relation("ShipmentCreator")
+  imagesUploaded    LibraryImage[]      @relation("ImageUploader")
+  imagesReviewed    LibraryImage[]      @relation("ImageReviewer")
+  imageSelections   ImageSelection[]
+  chats             ChatConversation[]
+  activity          AuditEvent[]
+  // The Clerk session last seen, so each new sign-in is recorded once in the activity history.
+  lastSessionId     String?             @db.VarChar(100)
+  // Inactive users cannot sign in (also banned in Clerk). Staff set this in Admin → Users.
+  status            UserStatus          @default(ACTIVE)
+  // When set, the user is signed out and deactivated at this time by the session sweep.
+  logoutAt          DateTime?
+  signIns           SignInRecord[]
+
+  @@index([email])
+  @@index([logoutAt])
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// One row per new sign-in: the IP address and country it came from. Kept for one year, then deleted.
+model SignInRecord {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clerkSessionId String   @db.VarChar(100)
+  ip             String   @db.VarChar(64)
+  country        String?  @db.VarChar(2)
+  createdAt      DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+// A client of the business — walk-in or online. Staff can add, edit and delete them.
+model Customer {
+  id                String    @id @default(cuid())
+  firstName         String    @db.VarChar(60)
+  lastName          String    @db.VarChar(60)
+  email             String?   @unique @db.VarChar(200)
+  phone             String?   @db.VarChar(30)
+  whatsapp          Boolean   @default(false)
+  addressLine       String?   @db.VarChar(200)
+  city              String?   @db.VarChar(80)
+  state             String?   @db.VarChar(2)
+  zip               String?   @db.VarChar(10)
+  preferredLanguage String    @default("English")
+  notes             String?   @db.VarChar(1000)
+  deletedAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user         User?
+  appointments Appointment[]
+  documents    Document[]
+  taxReturns   TaxReturn[]
+  invoices     Invoice[]
+  receipts     Receipt[]
+  shipments    Shipment[]
+  filledForms  FilledForm[]
+
+  @@index([lastName, firstName])
+  @@index([phone])
+}
+
+// ─── Appointments ──────────────────────────────────────────────────────────
+
+enum AppointmentService {
+  TAX_CONSULTATION
+  TAX_FILING
+  BUSINESS_TAX
+}
+
+// GUEST = booked on the website by someone not signed in. The email may belong to an
+// existing customer, so staff confirm the match; guest notes are never shown in that
+// customer's dashboard.
+enum AppointmentSource {
+  CUSTOMER
+  GUEST
+  STAFF
+}
+
+enum AppointmentStatus {
+  REQUESTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+model Appointment {
+  id         String             @id @default(cuid())
+  customerId String
+  customer   Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service    AppointmentService
+  startsAt   DateTime
+  endsAt     DateTime
+  status     AppointmentStatus  @default(REQUESTED)
+  source     AppointmentSource  @default(CUSTOMER)
+  // Name and phone exactly as the guest typed them (the customer record is not changed).
+  contactName  String?          @db.VarChar(120)
+  contactPhone String?          @db.VarChar(30)
+  language   String             @default("English")
+  notes      String?            @db.VarChar(500)
+  staffNote  String?            @db.VarChar(1000)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([startsAt])
+  @@index([customerId, startsAt])
+}
+
+// ─── Tax documents and returns ─────────────────────────────────────────────
+
+enum DocumentCategory {
+  W2
+  FORM_1099
+  DRIVER_LICENSE
+  PASSPORT
+  TAX_DOCUMENT
+  BUSINESS_DOCUMENT
+}
+
+enum DocumentStatus {
+  PENDING_UPLOAD
+  RECEIVED
+  REVIEWED
+  REJECTED
+  DELETED
+}
+
+model Document {
+  id               String           @id @default(cuid())
+  customerId       String
+  customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  uploadedByUserId String
+  uploadedBy       User             @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  category         DocumentCategory
+  taxYear          Int?
+  fileName         String           @db.VarChar(200)
+  contentType      String           @db.VarChar(40)
+  sizeBytes        Int
+  storageKey       String           @unique
+  status           DocumentStatus   @default(PENDING_UPLOAD)
+  reviewNote       String?          @db.VarChar(500)
+  uploadedAt       DateTime?
+  deletedAt        DateTime?
+  createdAt        DateTime         @default(now())
+
+  accessLogs DocumentAccessLog[]
+
+  @@index([customerId, createdAt])
+  @@index([status])
+}
+
+enum DocumentAction {
+  UPLOAD_URL_ISSUED
+  UPLOAD_CONFIRMED
+  DOWNLOAD_URL_ISSUED
+  STATUS_CHANGED
+  DELETED
+}
+
+// Audit trail for the written information security plan required of paid preparers
+// (FTC Safeguards Rule; IRS Publication 4557).
+model DocumentAccessLog {
+  id          String         @id @default(cuid())
+  documentId  String
+  document    Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  actorUserId String
+  actor       User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  action      DocumentAction
+  ip          String?        @db.VarChar(64)
+  createdAt   DateTime       @default(now())
+
+  @@index([documentId, createdAt])
+}
+
+enum ReturnType {
+  INDIVIDUAL
+  BUSINESS
+  ITIN_W7
+}
+
+enum ReturnStatus {
+  DOCUMENTS_NEEDED
+  IN_PREPARATION
+  READY_FOR_REVIEW
+  FILED
+  ACCEPTED
+  REJECTED
+}
+
+model TaxReturn {
+  id         String       @id @default(cuid())
+  customerId String
+  customer   Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  taxYear    Int
+  returnType ReturnType
+  status     ReturnStatus @default(DOCUMENTS_NEEDED)
+  filedAt    DateTime?
+  acceptedAt DateTime?
+  staffNote  String?      @db.VarChar(1000)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  @@unique([customerId, taxYear, returnType])
+  @@index([status])
+}
+
+// ─── Shipping ──────────────────────────────────────────────────────────────
+// The store's own US ⇄ Niger service: Bronx office ⇄ Niamey office. No outside carriers.
+
+enum ShipmentDirection {
+  US_TO_NIGER
+  NIGER_TO_US
+}
+
+enum ShipmentStatus {
+  RECEIVED         // at the sending office
+  IN_TRANSIT
+  ARRIVED          // at the receiving office's city
+  READY_FOR_PICKUP
+  DELIVERED        // picked up by the recipient
+  EXCEPTION        // delayed or a problem; see the update's note
+  CANCELLED
+}
+
+model Shipment {
+  id             String            @id @default(cuid())
+  // Our own number, shown to customers and on the label (src/lib/niger-shipping.ts).
+  trackingNumber String            @unique @db.VarChar(20)
+  direction      ShipmentDirection
+  customerId     String?
+  customer       Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  createdById    String
+  createdBy      User              @relation("ShipmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  senderName     String            @db.VarChar(100)
+  senderPhone    String            @db.VarChar(30)
+  // Where status emails go. Falls back to the linked customer's email.
+  senderEmail    String?           @db.VarChar(200)
+  recipientName  String            @db.VarChar(100)
+  recipientPhone String            @db.VarChar(30)
+  destCity       String            @db.VarChar(80)
+  contents       String?           @db.VarChar(300)
+  weightLb       Decimal           @db.Decimal(8, 2)
+  feeCents       Int               @default(0)
+  status         ShipmentStatus    @default(RECEIVED)
+  events         ShipmentEvent[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([customerId, createdAt])
+  @@index([createdAt])
+}
+
+// One row per status update: the public tracking history. `note` is shown to the customer.
+model ShipmentEvent {
+  id          String         @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment       @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  status      ShipmentStatus
+  location    String         @db.VarChar(100)
+  note        String?        @db.VarChar(500)
+  createdById String
+  emailedAt   DateTime?
+  createdAt   DateTime       @default(now())
+
+  @@index([shipmentId, createdAt])
+}
+
+enum QuoteStatus {
+  NEW
+  QUOTED
+  CLOSED
+}
+
+model QuoteRequest {
+  id            String            @id @default(cuid())
+  name          String            @db.VarChar(100)
+  email         String            @db.VarChar(200)
+  phone         String?           @db.VarChar(30)
+  direction     ShipmentDirection @default(US_TO_NIGER)
+  weightLb      Decimal           @db.Decimal(8, 2)
+  contents      String?           @db.VarChar(300)
+  estimateCents Int?
+  status        QuoteStatus       @default(NEW)
+  quotedCents   Int?
+  staffNote     String?           @db.VarChar(1000)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// ─── Billing ───────────────────────────────────────────────────────────────
+
+enum InvoiceStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum LineKind {
+  TAX_SERVICE
+  SHIPPING
+  NOTARY
+  PRINTING
+  OTHER
+}
+
+enum PaymentMethod {
+  STRIPE
+  CASH
+  CARD_IN_STORE
+}
+
+model Invoice {
+  id                      String         @id @default(cuid())
+  number                  String         @unique
+  customerId              String
+  customer                Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdById             String
+  createdBy               User           @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  currency                String         @default("usd")
+  totalCents              Int
+  status                  InvoiceStatus  @default(OPEN)
+  paymentMethod           PaymentMethod?
+  stripeCheckoutSessionId String?        @unique
+  stripePaymentIntentId   String?        @unique
+  paidAt                  DateTime?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+
+  items   InvoiceItem[]
+  receipt Receipt?
+
+  @@index([customerId, createdAt])
+  @@index([status, paidAt])
+}
+
+model InvoiceItem {
+  id              String   @id @default(cuid())
+  invoiceId       String
+  invoice         Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  kind            LineKind
+  description     String   @db.VarChar(200)
+  quantity        Int      @default(1)
+  unitAmountCents Int
+}
+
+model Receipt {
+  id            String        @id @default(cuid())
+  number        String        @unique
+  invoiceId     String        @unique
+  invoice       Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  customerId    String
+  customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  amountCents   Int
+  currency      String        @default("usd")
+  paymentMethod PaymentMethod
+  cardSummary   String?       @db.VarChar(40)
+  issuedAt      DateTime      @default(now())
+
+  @@index([customerId, issuedAt])
+}
+
+// Stripe webhook idempotency: each event id is processed once.
+model StripeEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
+
+// Monotonic counters for human-readable invoice and receipt numbers.
+model Counter {
+  name  String @id
+  value Int    @default(0)
+}
+
+// ─── Contact and marketing ─────────────────────────────────────────────────
+
+enum MessageStatus {
+  NEW
+  READ
+  ARCHIVED
+}
+
+model ContactMessage {
+  id        String        @id @default(cuid())
+  name      String        @db.VarChar(100)
+  email     String        @db.VarChar(200)
+  phone     String?       @db.VarChar(30)
+  topic     String        @db.VarChar(60)
+  language  String        @default("English")
+  message   String        @db.VarChar(2000)
+  status    MessageStatus @default(NEW)
+  createdAt DateTime      @default(now())
+
+  @@index([status, createdAt])
+}
+
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique @db.VarChar(200)
+  // Put /unsubscribe?token=<unsubscribeToken> in every newsletter email (CAN-SPAM opt-out link).
+  unsubscribeToken String  @unique @default(cuid())
+  consentAt      DateTime  @default(now())
+  unsubscribedAt DateTime?
+}
+
+// ─── Site settings ─────────────────────────────────────────────────────────
+
+// One row (id "default") holding the business details staff edit in Admin → Business settings:
+// name, contact details, address, hours, prices and promotions. Validated by src/lib/business-profile.ts;
+// fields missing here fall back to that file's defaults.
+model BusinessSettings {
+  id          String   @id @default("default")
+  data        Json
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+// ─── Image library ─────────────────────────────────────────────────────────
+// Admins upload and organize images; signed-in users browse approved ones and keep a selection.
+
+// UPLOADING: upload URL issued, file not confirmed yet. PENDING: waiting for an admin's review.
+// Only APPROVED images are visible to users.
+enum ImageStatus {
+  UPLOADING
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ImageCategory {
+  id        String         @id @default(cuid())
+  name      String         @unique @db.VarChar(60)
+  sortOrder Int            @default(0)
+  images    LibraryImage[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model LibraryImage {
+  id           String          @id @default(cuid())
+  title        String          @db.VarChar(120)
+  altText      String          @db.VarChar(200)
+  description  String?         @db.VarChar(500)
+  // Lower-case search words, e.g. ["tax", "office"].
+  tags         String[]        @default([])
+  categoryId   String?
+  category     ImageCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  storageKey   String          @unique @db.VarChar(300)
+  contentType  String          @db.VarChar(60)
+  sizeBytes    Int
+  status       ImageStatus     @default(UPLOADING)
+  sortOrder    Int             @default(0)
+  uploadedById String
+  uploadedBy   User            @relation("ImageUploader", fields: [uploadedById], references: [id], onDelete: Restrict)
+  reviewedById String?
+  reviewedBy   User?           @relation("ImageReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?         @db.VarChar(500)
+  selections   ImageSelection[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  @@index([status, sortOrder, createdAt])
+  @@index([categoryId])
+}
+
+// An image a user picked from the library.
+model ImageSelection {
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  imageId   String
+  image     LibraryImage @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+
+  @@id([userId, imageId])
+  @@index([imageId])
+}
+
+// ─── Live chat ─────────────────────────────────────────────────────────────
+// A signed-in user chats with staff. Users can send files only while staff allow it.
+
+enum ChatStatus {
+  OPEN
+  CLOSED
+}
+
+enum ChatSender {
+  USER
+  STAFF
+  SYSTEM
+  BOT
+}
+
+// BOT: the automatic assistant answers. WAITING: the user asked for a person; the assistant keeps
+// helping until a staff member joins. STAFF: a staff member joined; the assistant stays quiet.
+enum ChatMode {
+  BOT
+  WAITING
+  STAFF
+}
+
+// UPLOADING: upload link issued, file not checked yet (hidden from the chat).
+enum ChatFileStatus {
+  UPLOADING
+  READY
+}
+
+model ChatConversation {
+  id                  String        @id @default(cuid())
+  userId              String
+  user                User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status              ChatStatus    @default(OPEN)
+  mode                ChatMode      @default(BOT)
+  handoffRequestedAt  DateTime?
+  joinedById          String?
+  joinedAt            DateTime?
+  // The user may send files until this time; null means not allowed.
+  uploadsAllowedUntil DateTime?
+  uploadsAllowedById  String?
+  lastUserMessageAt   DateTime?
+  lastStaffMessageAt  DateTime?
+  userReadAt          DateTime?
+  staffReadAt         DateTime?
+  closedAt            DateTime?
+  messages            ChatMessage[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([status, lastUserMessageAt])
+  @@index([userId, status])
+}
+
+model ChatMessage {
+  id             String           @id @default(cuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         ChatSender
+  senderUserId   String?
+  body           String?          @db.VarChar(2000)
+  fileKey        String?          @unique @db.VarChar(300)
+  fileName       String?          @db.VarChar(200)
+  fileType       String?          @db.VarChar(60)
+  fileSize       Int?
+  fileStatus     ChatFileStatus?
+  // Quick-reply buttons the assistant offers with this message (topic ids from src/lib/chat-bot.ts).
+  options        String[]         @default([])
+  createdAt      DateTime         @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+// ─── Activity history ──────────────────────────────────────────────────────
+// Who did what: every sign-in, change ("input") and download or record opened ("output"), for admins
+// to review. Written by src/lib/activity.ts. Never holds document contents, passwords, SSNs or card numbers.
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  // Null for visitors who are not signed in and for automatic events.
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  // Copied at the time, so the history stays true after an email or role changes.
+  actorEmail String?  @db.VarChar(200)
+  // USER, STAFF, ADMIN, GUEST or SYSTEM.
+  actorRole  String   @db.VarChar(10)
+  // "input" = created, changed or deleted something; "output" = downloaded or opened something; "access" = signed in.
+  kind       String   @db.VarChar(10)
+  area       String   @db.VarChar(30)
+  action     String   @db.VarChar(60)
+  summary    String   @db.VarChar(300)
+  targetType String?  @db.VarChar(40)
+  targetId   String?  @db.VarChar(60)
+  // Safe extra facts, e.g. which fields changed. Never sensitive values.
+  details    Json?
+  ip         String?  @db.VarChar(64)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([area, createdAt])
+}
+
+// ─── Workplace: PDF forms ──────────────────────────────────────────────────
+// Admins upload fillable PDFs as templates; staff fill them in (with prefilled information),
+// save them, and later update and save again. Every save keeps its own PDF as a version.
+
+model FormTemplate {
+  id          String       @id @default(cuid())
+  name        String       @db.VarChar(120)
+  description String?      @db.VarChar(500)
+  storageKey  String       @unique @db.VarChar(300)
+  sizeBytes   Int
+  pageCount   Int          @default(1)
+  // The PDF's fillable fields and how each is labelled and prefilled (src/lib/form-fields.ts).
+  fields      Json
+  // UPLOADING until the file is checked; then READY. Archived templates are hidden from staff.
+  status      String       @default("UPLOADING") @db.VarChar(12)
+  archived    Boolean      @default(false)
+  createdById String
+  filledForms FilledForm[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status, archived, name])
+}
+
+model FilledForm {
+  id          String              @id @default(cuid())
+  templateId  String
+  template    FormTemplate        @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  customerId  String?
+  customer    Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  title       String              @db.VarChar(160)
+  // The latest values, by PDF field name.
+  values      Json
+  version     Int                 @default(1)
+  storageKey  String              @db.VarChar(300)
+  createdById String
+  updatedById String
+  versions    FilledFormVersion[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([updatedAt])
+  @@index([customerId, updatedAt])
+  @@index([templateId])
+}
+
+model FilledFormVersion {
+  id           String     @id @default(cuid())
+  filledFormId String
+  filledForm   FilledForm @relation(fields: [filledFormId], references: [id], onDelete: Cascade)
+  version      Int
+  storageKey   String     @unique @db.VarChar(300)
+  values       Json
+  savedById    String
+  createdAt    DateTime   @default(now())
+
+  @@unique([filledFormId, version])
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run vercel-build",
+  "outputDirectory": ".next",
+  "crons": [
+    {
+      "path": "/api/cron/sessions",
+      "schedule": "0 3 * * *"
+    }
+  ]
+}
