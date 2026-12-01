@@ -25,6 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
     title: { default: `${name} | Tax Preparation & Shipping in the Bronx`, template: `%s | ${name}` },
     description: "Tax preparation, ITIN help, bookkeeping, notary, money transfer and United States–Niger shipping in the Bronx, NY.",
+    openGraph: {
+      type: "website",
+      locale: "en_US",
+      siteName: name,
+      title: `${name} | Tax Preparation & Shipping in the Bronx`,
+      description: "Tax preparation, ITIN help, bookkeeping, notary, money transfer and United States–Niger shipping in the Bronx, NY.",
+    },
+    twitter: { card: "summary", title: name },
   };
 }
 
