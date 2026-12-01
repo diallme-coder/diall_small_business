@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax Preparation &amp; Shipping Center | Bronx, NY</title>
+  <meta name="description" content="One counter for your tax return, your packages, your signatures and your transfers. Book an appointment in English, Español or Français." />
+  <style>
+    :root {
+      --navy: #0b2545;
+      --navy-light: #13315c;
+      --signal: #ff7a1a;
+      --signal-dark: #e0650a;
+      --ink: #1e293b;
+      --muted: #475569;
+      --line: #e2e8f0;
+      --bg: #f8fafc;
+      --white: #ffffff;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    img, svg { max-width: 100%; }
+    a { color: inherit; }
+    h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.15; margin: 0; }
+    p { margin: 0; }
+
+    .wrap { max-width: 1152px; margin: 0 auto; padding: 0 20px; }
+    .eyebrow { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; }
+    .eyebrow--signal { color: var(--signal); }
+    .eyebrow--dark { color: var(--signal-dark); }
+
+    /* Buttons */
+    .btn {
+      display: inline-block;
+      padding: 14px 28px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-decoration: none;
+      text-align: center;
+      border: 2px solid transparent;
+      cursor: pointer;
+      font-size: 1rem;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn--signal { background: var(--signal); color: var(--white); box-shadow: 0 6px 18px rgba(255, 122, 26, 0.35); }
+    .btn--signal:hover { background: var(--signal-dark); }
+    .btn--ghost { border-color: rgba(255, 255, 255, 0.6); color: var(--white); }
+    .btn--ghost:hover { background: rgba(255, 255, 255, 0.1); }
+    .btn--white { background: var(--white); color: var(--navy); }
+    .btn--white:hover { background: #f1f5f9; }
+    .btn--navy { background: var(--navy); color: var(--white); }
+    .btn--navy:hover { background: var(--navy-light); }
+    .btn--small { padding: 9px 20px; font-size: 0.9rem; }
+
+    /* Header */
+    .site-header { position: sticky; top: 0; z-index: 50; background: rgba(255, 255, 255, 0.96); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px); }
+    .nav { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; max-width: 1152px; margin: 0 auto; gap: 16px; }
+    .brand { font-family: Georgia, serif; font-weight: 700; font-size: 1.15rem; color: var(--navy); text-decoration: none; }
+    .nav-links { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; font-weight: 600; color: var(--muted); }
+    .nav-links a { text-decoration: none; }
+    .nav-links a:hover { color: var(--navy); }
+    @media (max-width: 760px) { .nav-links { display: none; } }
+
+    /* Hero */
+    .hero { background: var(--navy); color: var(--white); overflow: hidden; }
+    .hero-grid { display: grid; gap: 48px; align-items: center; padding: 80px 20px; max-width: 1152px; margin: 0 auto; }
+    @media (min-width: 900px) { .hero-grid { grid-template-columns: 1fr 1fr; padding: 112px 20px; } }
+    .hero h1 { font-size: clamp(2rem, 4.4vw, 3.2rem); margin-top: 16px; font-weight: 700; }
+    .hero-lead { margin-top: 20px; font-size: 1.15rem; color: #e2e8f0; max-width: 36rem; }
+    .hero-actions { margin-top: 32px; display: flex; flex-wrap: wrap; gap: 14px; }
+    .hero-facts { margin: 40px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; color: #e2e8f0; font-size: 0.95rem; }
+    @media (min-width: 640px) { .hero-facts { grid-template-columns: repeat(3, 1fr); } }
+    .hero-facts li::before { content: "✓ "; color: var(--signal); font-weight: 700; }
+    .panel { background: var(--navy-light); border-radius: 24px; padding: 32px; box-shadow: 0 25px 50px rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.1); }
+    .panel h2 { font-size: 1.35rem; }
+    .panel ul { margin: 24px 0 0; padding: 0; list-style: none; display: grid; gap: 16px; color: #e2e8f0; }
+    .panel strong { color: var(--white); }
+    .panel .btn { display: block; margin-top: 28px; }
+
+    /* Trust bar */
+    .trust { background: var(--white); border-bottom: 1px solid var(--line); }
+    .trust ul { list-style: none; margin: 0; padding: 28px 20px; max-width: 1152px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; text-align: center; color: var(--muted); font-weight: 600; }
+    @media (min-width: 760px) { .trust ul { grid-template-columns: repeat(4, 1fr); } }
+
+    /* Sections */
+    .section { padding: 80px 0; }
+    .section h2 { font-size: clamp(1.8rem, 3vw, 2.4rem); color: var(--navy); margin-top: 12px; }
+    .section--white { background: var(--white); }
+    .grid { display: grid; gap: 24px; margin-top: 48px; }
+    @media (min-width: 760px) { .grid--3 { grid-template-columns: repeat(3, 1fr); } }
+    .card { background: var(--white); border-radius: 16px; padding: 28px; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+    .card--soft { background: var(--bg); }
+    .card h3 { font-size: 1.2rem; color: var(--navy); }
+    .card p { margin-top: 12px; color: var(--muted); }
+    .card a { display: inline-block; margin-top: 20px; font-weight: 700; color: var(--signal-dark); text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    .step-num { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; background: var(--navy); color: var(--white); font-weight: 700; }
+    .steps { list-style: none; margin: 48px 0 0; padding: 0; }
+
+    /* CTA band */
+    .cta-band { background: var(--signal); color: var(--white); padding: 64px 0; }
+    .cta-inner { max-width: 1152px; margin: 0 auto; padding: 0 20px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: space-between; }
+    .cta-inner h2 { font-size: 2rem; }
+    .cta-inner p { margin-top: 8px; max-width: 36rem; opacity: 0.95; }
+
+    /* FAQ */
+    .faq { max-width: 768px; margin: 48px auto 0; background: var(--white); border-radius: 16px; border: 1px solid var(--line); }
+    .faq details { padding: 22px 24px; border-top: 1px solid var(--line); }
+    .faq details:first-child { border-top: none; }
+    .faq summary { cursor: pointer; font-weight: 700; color: var(--navy); list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after { content: "+"; color: var(--signal); font-size: 1.4rem; line-height: 1; transition: transform 0.2s; }
+    .faq details[open] summary::after { transform: rotate(45deg); }
+    .faq details p { margin-top: 12px; color: var(--muted); }
+
+    /* Contact */
+    .contact { background: var(--navy); color: var(--white); padding: 80px 0; }
+    .contact-grid { max-width: 1152px; margin: 0 auto; padding: 0 20px; display: grid; gap: 48px; }
+    @media (min-width: 900px) { .contact-grid { grid-template-columns: 1fr 1fr; } }
+    .contact h2 { font-size: 2.2rem; margin-top: 12px; }
+    .contact-info { margin-top: 24px; color: #e2e8f0; list-style: none; padding: 0; display: grid; gap: 12px; }
+    .form { background: var(--white); color: var(--ink); border-radius: 20px; padding: 32px; display: grid; gap: 18px; }
+    .form label { display: grid; gap: 6px; font-weight: 600; font-size: 0.95rem; }
+    .form input, .form select, .form textarea {
+      font: inherit;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background: var(--white);
+      color: var(--ink);
+    }
+    .form input:focus, .form select:focus, .form textarea:focus { outline: 3px solid rgba(255, 122, 26, 0.35); border-color: var(--signal); }
+    .form button { margin-top: 6px; }
+    .thanks { background: #ecfdf5; color: #065f46; padding: 12px 14px; border-radius: 10px; font-size: 0.95rem; }
+
+    footer { background: var(--navy-light); color: #cbd5e1; text-align: center; padding: 32px 20px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="site-header">
+    <nav class="nav" aria-label="Main">
+      <a href="#top" class="brand">Diall Tax &amp; Ship</a>
+      <ul class="nav-links">
+        <li><a href="#services">Services</a></li>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#faq">FAQ</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+      <a href="#book" class="btn btn--signal btn--small">Book now</a>
+    </nav>
+  </header>
+
+  <main id="top">
+
+    <!-- Hero -->
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow eyebrow--signal">Bronx, NY</p>
+          <h1>One counter for your taxes, packages, signatures and transfers.</h1>
+          <p class="hero-lead">Walk in, ask in your language, and leave knowing exactly what happens next.</p>
+          <div class="hero-actions">
+            <a href="#book" class="btn btn--signal">Request an appointment</a>
+            <a href="#services" class="btn btn--ghost">See our services</a>
+          </div>
+          <ul class="hero-facts">
+            <li>English, Español, Français</li>
+            <li>Clear prices before we start</li>
+            <li>Independent, not an IRS office</li>
+          </ul>
+        </div>
+        <aside class="panel">
+          <h2>Quick questions, quick answers</h2>
+          <ul>
+            <li><strong>Tax returns:</strong> individual and business, checked line by line.</li>
+            <li><strong>Shipping:</strong> send packages between the U.S. and Niger.</li>
+            <li><strong>Notary and transfers:</strong> quick counter service with a valid photo ID.</li>
+          </ul>
+          <a href="#contact" class="btn btn--white">Ask us a question</a>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Trust bar -->
+    <section class="trust">
+      <ul>
+        <li>Tax preparation</li>
+        <li>ITIN application help</li>
+        <li>Shipping &amp; drop-off</li>
+        <li>Notary public</li>
+      </ul>
+    </section>
+
+    <!-- Services -->
+    <section id="services" class="section">
+      <div class="wrap">
+        <p class="eyebrow eyebrow--dark">Services</p>
+        <h2>Everything you need, in one place</h2>
+        <div class="grid grid--3">
+          <article class="card">
+            <h3>Personal tax preparation</h3>
+            <p>Federal and New York State returns for individuals and families, reviewed with you before filing.</p>
+            <a href="#book">Book this service →</a>
+          </article>
+          <article class="card">
+            <h3>Business tax &amp; bookkeeping</h3>
+            <p>Returns for sole proprietors, LLCs and corporations, plus monthly records and clean reports.</p>
+            <a href="#book">Book this service →</a>
+          </article>
+          <article class="card">
+            <h3>ITIN application help</h3>
+            <p>Help completing IRS Form W-7 and gathering the right identity documents.</p>
+            <a href="#book">Book this service →</a>
+          </article>
+          <article class="card">
+            <h3>Shipping to Niger</h3>
+            <p>Send packages from the U.S. and track them. Priced by weight, with a clear minimum.</p>
+            <a href="#contact">Get a quote →</a>
+          </article>
+          <article class="card">
+            <h3>Notary &amp; money transfer</h3>
+            <p>Quick counter service. Bring a valid photo ID.</p>
+            <a href="#contact">Ask us →</a>
+          </article>
+          <article class="card">
+            <h3>Printing, copies &amp; scanning</h3>
+            <p>Copies, scans and printing while you wait, for documents and forms.</p>
+            <a href="#contact">Ask us →</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section id="how" class="section section--white">
+      <div class="wrap">
+        <p class="eyebrow eyebrow--dark">How it works</p>
+        <h2>Three simple steps</h2>
+        <ol class="grid grid--3 steps">
+          <li class="card card--soft">
+            <span class="step-num">1</span>
+            <h3 style="margin-top:16px">Book or call</h3>
+            <p style="margin-top:8px;color:var(--muted)">Pick a time that works for you, or call with a question first.</p>
+          </li>
+          <li class="card card--soft">
+            <span class="step-num">2</span>
+            <h3 style="margin-top:16px">Bring your documents</h3>
+            <p style="margin-top:8px;color:var(--muted)">Bring your forms and ID, or upload them securely before your visit.</p>
+          </li>
+          <li class="card card--soft">
+            <span class="step-num">3</span>
+            <h3 style="margin-top:16px">Review and finish</h3>
+            <p style="margin-top:8px;color:var(--muted)">We go through the final numbers with you, and file only after you approve.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Booking call to action -->
+    <section id="book" class="cta-band">
+      <div class="cta-inner">
+        <div>
+          <h2>Ready when you are</h2>
+          <p>Request an appointment and we'll confirm the time. Don't include bank, Social Security or ITIN numbers on this website.</p>
+        </div>
+        <a href="#contact" class="btn btn--navy">Request an appointment</a>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section">
+      <div class="wrap">
+        <p class="eyebrow eyebrow--dark">FAQ</p>
+        <h2>Questions we hear every day</h2>
+        <div class="faq">
+          <details>
+            <summary>What do I need to bring for my taxes?</summary>
+            <p>Your ID, Social Security cards for everyone on the return, income forms such as W-2s and 1099s, and last year's return if you have it.</p>
+          </details>
+          <details>
+            <summary>Do you help with an ITIN?</summary>
+            <p>Yes. We help complete IRS Form W-7 and check the identity documents you need. An ITIN is a nine-digit number the IRS issues to people who can't get a Social Security number.</p>
+          </details>
+          <details>
+            <summary>Are you affiliated with the IRS?</summary>
+            <p>No. We are an independent business and not part of the IRS or New York State tax authorities.</p>
+          </details>
+          <details>
+            <summary>What languages do you speak?</summary>
+            <p>English, Español and Français.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact -->
+    <section id="contact" class="contact">
+      <div class="contact-grid">
+        <div>
+          <p class="eyebrow eyebrow--signal">Contact</p>
+          <h2>Talk to us</h2>
+          <p style="margin-top:16px;color:#e2e8f0">Send a question or request an appointment. We reply during business hours.</p>
+          <ul class="contact-info">
+            <li>📍 [Street address], Bronx, NY [ZIP]</li>
+            <li>📞 [Phone number]</li>
+            <li>✉️ [Email address]</li>
+            <li>🕘 [Opening hours]</li>
+          </ul>
+        </div>
+        <form class="form" onsubmit="event.preventDefault(); this.querySelector('[data-thanks]').hidden = false; this.reset();">
+          <label>Name
+            <input required type="text" autocomplete="name" />
+          </label>
+          <label>Phone or email
+            <input required type="text" autocomplete="email" />
+          </label>
+          <label>Service
+            <select>
+              <option>Personal tax preparation</option>
+              <option>Business tax &amp; bookkeeping</option>
+              <option>ITIN application help</option>
+              <option>Shipping to Niger</option>
+              <option>Notary &amp; money transfer</option>
+              <option>Printing, copies &amp; scanning</option>
+            </select>
+          </label>
+          <label>Message
+            <textarea rows="3" maxlength="500"></textarea>
+          </label>
+          <button type="submit" class="btn btn--signal">Send request</button>
+          <p data-thanks hidden class="thanks">Thank you. We'll contact you soon.</p>
+        </form>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>
+    <p>© <span id="year"></span> Tax Preparation &amp; Shipping Center. Independent, not affiliated with the IRS or New York State.</p>
+  </footer>
+
+  <script>
+    document.getElementById("year").textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
