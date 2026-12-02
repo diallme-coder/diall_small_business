@@ -3,6 +3,7 @@ import { CommunitySection } from "@/components/site/CommunitySection";
 import { ContactSection } from "@/components/site/ContactSection";
 import { FaqPreview } from "@/components/site/FaqPreview";
 import { Hero } from "@/components/site/Hero";
+import { HomeVideo } from "@/components/site/HomeVideo";
 import { NewsletterSection } from "@/components/site/NewsletterSection";
 import { PromoHighlights } from "@/components/site/PromoHighlights";
 import { ReceiptsSection } from "@/components/site/ReceiptsSection";
@@ -16,11 +17,13 @@ import { getBusiness } from "@/lib/business-settings";
 
 export default async function HomePage() {
   const { services } = await getBusiness();
-  const { sections } = await getAppearance();
+  const look = await getAppearance();
+  const { sections } = look;
   const tax = anyTaxService(services);
   return (
     <>
       <Hero />
+      {look.heroVideoKey && <HomeVideo />}
       {sections.promotions && <PromoHighlights />}
       <TaxServices />
       {services.shipping && <ShippingSection />}

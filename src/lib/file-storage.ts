@@ -2,6 +2,7 @@ import "server-only";
 import { BlobNotFoundError, del, get, head, issueSignedToken, presignUrl, put } from "@vercel/blob";
 import type { AllowedUploadType } from "./upload-rules";
 import type { ImageType } from "./image-rules";
+import type { SiteVideoType } from "./site-video";
 
 // Tax documents and library images live in a PRIVATE Vercel Blob store. On Vercel the SDK signs in with the project's
 // short-lived OIDC token and BLOB_STORE_ID, both added when the store is connected; no keys to manage.
@@ -13,7 +14,7 @@ const UPLOAD_URL_TTL_MS = 5 * 60 * 1000;
  * Browser upload URL for exactly one pathname, valid for 5 minutes, limited to one content type and at most
  * `sizeBytes`. Never overwrites: the key is a fresh UUID, and a replayed URL cannot replace a checked file.
  */
-export async function presignUpload(key: string, contentType: AllowedUploadType | ImageType, sizeBytes: number): Promise<string> {
+export async function presignUpload(key: string, contentType: AllowedUploadType | ImageType | SiteVideoType, sizeBytes: number): Promise<string> {
   const validUntil = Date.now() + UPLOAD_URL_TTL_MS;
   const limits = { allowedContentTypes: [contentType], maximumSizeInBytes: sizeBytes };
   const token = await issueSignedToken({ pathname: key, operations: ["put"], validUntil, ...limits });

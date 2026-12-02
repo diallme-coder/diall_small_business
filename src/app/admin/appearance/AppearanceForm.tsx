@@ -5,6 +5,7 @@ import { publishAppearance, resetAppearance, saveAppearanceDraft } from "@/app/a
 import { ActionNotice, fieldError } from "@/components/forms/action-runner";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
 import { BrandMark } from "@/components/site/BrandMark";
+import { SITE_VIDEO_ACCEPT, uploadSiteVideo } from "@/lib/site-video-client";
 import type { ActionResult } from "@/lib/action-result";
 import {
   BODY_FONTS,
@@ -160,6 +161,11 @@ export function AppearanceForm({ initial, images, businessName }: { initial: App
             onChange={(id) => update("headerImageId", id)}
             error={fieldError(result, "headerImageId")}
           />
+          <VideoPicker
+            value={look.heroVideoKey}
+            onChange={(key) => update("heroVideoKey", key)}
+            error={fieldError(result, "heroVideoKey")}
+          />
         </Card>
 
         <div className="flex flex-wrap gap-3">
@@ -218,6 +224,60 @@ function CharCount({ value, max }: { value: string; max: number }) {
     <p className="text-xs text-ink-muted">
       {value.length} of {max} characters
     </p>
+  );
+}
+
+/** One homepage video: uploads straight to private storage, is checked by the server, and is shown on the home page once published. */
+function VideoPicker({ value, onChange, error }: { value: string | null; onChange: (key: string | null) => void; error?: string }): ReactNode {
+  const [uploading, setUploading] = useState(false);
+  const [percent, setPercent] = useState(0);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setPercent(0);
+    setMessage(null);
+    const outcome = await uploadSiteVideo(file, setPercent);
+    setUploading(false);
+    if ("error" in outcome) return setMessage(outcome.error);
+    onChange(outcome.key);
+    setMessage("Video uploaded. Save the draft, then publish to show it on the home page.");
+  }
+
+  return (
+    <fieldset className="space-y-3">
+      <legend className="font-display text-lg font-bold text-navy">Home page video</legend>
+      <p className="text-sm text-ink-muted">Shown on the home page under the header. MP4 or WebM, up to 50 MB. A short, small file loads fastest.</p>
+      {error && <p className="text-sm font-semibold text-signal-deep">{error}</p>}
+      {value ? (
+        <p className="text-sm font-semibold text-navy">A video is chosen. It appears on the home page after you publish.</p>
+      ) : (
+        <p className="text-sm text-ink-muted">No video is chosen.</p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="cursor-pointer">
+          <span className="sr-only">Choose a video file</span>
+          <input
+            type="file"
+            accept={SITE_VIDEO_ACCEPT}
+            disabled={uploading}
+            onChange={(e) => {
+              void pick(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+            className="block text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-navy file:px-4 file:py-2 file:font-bold file:text-white"
+          />
+        </label>
+        {value && (
+          <Button type="button" variant="secondary" onClick={() => onChange(null)} disabled={uploading}>
+            Remove video
+          </Button>
+        )}
+      </div>
+      {uploading && <p className="text-sm text-ink-muted" role="status">Uploading… {percent}%</p>}
+      {message && !uploading && <p className="text-sm text-ink-muted" role="status">{message}</p>}
+    </fieldset>
   );
 }
 
