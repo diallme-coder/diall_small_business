@@ -30,34 +30,51 @@ const PATTERNS: Record<IndicatorType, RegExp> = {
   sha256: /^[a-f0-9]{64}$/,
 };
 
+/**
+ * Where an indicator may come from. Lookups go to a third-party service that adds the value to its
+ * public dataset, so only indicators from these security sources are accepted.
+ */
+export const INDICATOR_SOURCES = ["security_alert", "phishing_report", "suspicious_file", "threat_research"] as const;
+export type IndicatorSource = (typeof INDICATOR_SOURCES)[number];
+
 const IndicatorInput = z
   .object({
     type: z.enum(INDICATOR_TYPES),
     value: z.string().max(MAX_VALUE_LENGTH),
+    source: z.enum(INDICATOR_SOURCES),
+    // The admin confirms the value is not customer or personal information.
+    notPersonalData: z.literal(true),
   })
   .strict();
 
-export type InvalidReason = "type" | "length" | "pattern" | "unknown_field";
+export type InvalidReason = "type" | "length" | "pattern" | "unknown_field" | "source";
 
 /**
  * Checks the shape first (strict: no extra fields), then the length, then the per-type pattern.
  * Input is not trimmed: leading or trailing whitespace, including CR and LF, is rejected.
  */
-export function parseIndicatorInput(input: unknown): { ok: true; indicator: Indicator } | { ok: false; reason: InvalidReason } {
+export function parseIndicatorInput(
+  input: unknown,
+): { ok: true; indicator: Indicator; source: IndicatorSource } | { ok: false; reason: InvalidReason } {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return { ok: false, reason: "type" };
   const rawValue = (input as { value?: unknown }).value;
   if (typeof rawValue === "string" && rawValue.length > MAX_VALUE_LENGTH) return { ok: false, reason: "length" };
   const parsed = IndicatorInput.safeParse(input);
   if (!parsed.success) {
     const unknownField = parsed.error.issues.some((issue) => issue.code === "unrecognized_keys");
-    return { ok: false, reason: unknownField ? "unknown_field" : "type" };
+    if (unknownField) return { ok: false, reason: "unknown_field" };
+    // The shape error comes first. The source check is reported only when it is the sole problem.
+    const isSourceIssue = (issue: { path: PropertyKey[] }) => issue.path[0] === "source" || issue.path[0] === "notPersonalData";
+    const issues = parsed.error.issues;
+    const onlySourceProblem = issues.length > 0 && issues.every(isSourceIssue);
+    return { ok: false, reason: onlySourceProblem ? "source" : "type" };
   }
   const type = parsed.data.type;
   // ASCII-only case folding: toLowerCase() maps some non-ASCII characters (e.g. U+212A) to ASCII, which
   // would let Unicode input through. The design rejects Unicode, so only A-Z are folded.
   const value = type === "ip" ? parsed.data.value : parsed.data.value.replace(/[A-Z]/g, (c) => c.toLowerCase());
   if (!PATTERNS[type].test(value)) return { ok: false, reason: "pattern" };
-  return { ok: true, indicator: { type, value } };
+  return { ok: true, indicator: { type, value }, source: parsed.data.source };
 }
 
 /** The request URL: a fixed prefix plus one encoded path segment. Refuses any value that is not valid. */
@@ -333,7 +350,7 @@ export async function runSecurityLookup(deps: LookupDeps, input: unknown): Promi
       });
       return written ? failure("invalid_input") : failure("internal_error");
     }
-    const indicator = parsed.indicator;
+    const { indicator, source } = parsed;
 
     const { apiKey, auditKey } = deps.readConfig();
     if (!apiKey || !auditKey) {
@@ -361,7 +378,7 @@ export async function runSecurityLookup(deps: LookupDeps, input: unknown): Promi
         action: "security.lookup.failed",
         summary: `Security lookup failed (${indicator.type}, fingerprint ${fingerprint.slice(0, 6)}…)`,
         targetId: fingerprint,
-        details: { type: indicator.type, code: outcome.code },
+        details: { type: indicator.type, source, code: outcome.code },
       });
       return written ? failure(outcome.code) : failure("internal_error");
     }
@@ -374,6 +391,7 @@ export async function runSecurityLookup(deps: LookupDeps, input: unknown): Promi
       targetId: fingerprint,
       details: {
         type: indicator.type,
+        source,
         known: result.known,
         malicious: result.verdict.malicious,
         suspicious: result.verdict.suspicious,

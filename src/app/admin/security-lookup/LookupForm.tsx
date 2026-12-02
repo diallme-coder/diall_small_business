@@ -5,6 +5,14 @@ import { lookupIndicator } from "@/app/actions/security-lookup";
 import { Button, Field, Input, Select } from "@/components/ui";
 import type { IndicatorType, LookupResult } from "@/lib/security-lookup";
 
+// Must match INDICATOR_SOURCES in src/lib/security-lookup.ts.
+const SOURCE_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "security_alert", label: "A security alert or incident" },
+  { value: "phishing_report", label: "A reported phishing message or link" },
+  { value: "suspicious_file", label: "A suspicious file found by a scan" },
+  { value: "threat_research", label: "Threat research" },
+];
+
 type Success = Extract<LookupResult, { ok: true }>;
 // The failure code is a string here on purpose, so an unknown code from the server still gets the default text.
 type Outcome = { ok: true; data: Success } | { ok: false; code: string };
@@ -80,8 +88,13 @@ export function LookupForm() {
   const uid = useId();
   const typeId = `${uid}-type`;
   const valueId = `${uid}-value`;
+  const sourceId = `${uid}-source`;
+  const confirmId = `${uid}-confirm`;
   const [kind, setKind] = useState<IndicatorType>("ip");
   const [value, setValue] = useState("");
+  const [source, setSource] = useState("");
+  const [notPersonal, setNotPersonal] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -109,16 +122,27 @@ export function LookupForm() {
     event.preventDefault();
     if (pending) return;
     const problem = validate(kind, value);
+    const sourceProblem = !source
+      ? "Choose where this indicator came from."
+      : !notPersonal
+        ? "Confirm that this is not customer or personal information."
+        : null;
     setFieldError(problem);
-    if (problem) {
-      inputRef.current?.focus();
+    setSourceError(sourceProblem);
+    if (problem || sourceProblem) {
+      if (problem) inputRef.current?.focus();
       return;
     }
     setPending(true);
     setOutcome(null);
     setCopyState("idle");
     try {
-      const response = await lookupIndicator({ type: kind, value: normalize(kind, value) });
+      const response = await lookupIndicator({
+        type: kind,
+        value: normalize(kind, value),
+        source,
+        notPersonalData: true,
+      });
       setOutcome(response.ok ? { ok: true, data: response } : { ok: false, code: response.code });
     } catch {
       setOutcome({ ok: false, code: "internal_error" });
@@ -139,6 +163,13 @@ export function LookupForm() {
 
   return (
     <div className="max-w-3xl">
+      <div role="note" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <p className="font-semibold">Only look up security indicators.</p>
+        <p className="mt-1">
+          Each lookup is sent to VirusTotal, a third-party service. VirusTotal adds the value to its public dataset.
+          Do not look up customer names, customer addresses, customer IP addresses, or client documents.
+        </p>
+      </div>
       <form onSubmit={onSubmit} noValidate className="space-y-5 rounded-2xl border border-line bg-white p-5 shadow-sm">
         <Field id={typeId} label="Indicator type">
           <Select
@@ -174,6 +205,45 @@ export function LookupForm() {
             aria-describedby={fieldError ? `${valueId}-error` : `${valueId}-hint`}
           />
         </Field>
+
+        <Field id={sourceId} label="Where did this indicator come from?" error={sourceError ?? undefined} required>
+          <Select
+            id={sourceId}
+            value={source}
+            onChange={(event) => {
+              setSource(event.target.value);
+              setSourceError(null);
+            }}
+            disabled={pending}
+            aria-invalid={sourceError ? "true" : undefined}
+            aria-describedby={sourceError ? `${sourceId}-error` : undefined}
+          >
+            <option value="">Choose a source</option>
+            {SOURCE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <div className="flex items-start gap-3">
+          <input
+            id={confirmId}
+            type="checkbox"
+            checked={notPersonal}
+            onChange={(event) => {
+              setNotPersonal(event.target.checked);
+              setSourceError(null);
+            }}
+            disabled={pending}
+            aria-describedby={sourceError ? `${sourceId}-error` : undefined}
+            className="mt-1 h-4 w-4 rounded border-line"
+          />
+          <label htmlFor={confirmId} className="text-sm text-ink">
+            I confirm this value is not customer or personal information.
+          </label>
+        </div>
 
         <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
           {pending ? "Looking up..." : "Look up"}
