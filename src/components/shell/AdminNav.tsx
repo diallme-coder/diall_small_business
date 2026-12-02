@@ -13,6 +13,7 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin/inbox", label: "Inbox", group: "Messages" },
   { href: "/admin/chat", label: "Live chat", group: "Messages" },
   { href: "/admin/shipping", label: "Shipping", group: "Operations" },
+  { href: "/admin/security-lookup", label: "Security lookup", group: "Operations", needs: "security.lookup" },
   { href: "/admin/workplace", label: "Workplace forms", group: "Operations", needs: "workplace.use" },
   { href: "/admin/images", label: "Image library", group: "Settings", needs: "images.manage" },
   { href: "/admin/users", label: "Users & roles", group: "Settings", needs: "users.manageRoles" },

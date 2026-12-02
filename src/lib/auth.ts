@@ -189,6 +189,24 @@ export async function requirePermission(permission: Permission): Promise<AppUser
   return user;
 }
 
+export type PermissionCheck =
+  | { ok: true; user: AppUser }
+  | { ok: false; reason: "unauthenticated" | "forbidden" | "mfa_required"; actor: AppUser | null };
+
+/**
+ * Same rules as requirePermission, but it returns the outcome instead of redirecting, so the caller can
+ * audit a denial and answer with a typed error. requirePermission is unchanged.
+ */
+export async function checkPermission(permission: Permission): Promise<PermissionCheck> {
+  const user = await getCurrentUser();
+  if (!user) return { ok: false, reason: "unauthenticated", actor: null };
+  if (!can(user.role, permission)) return { ok: false, reason: "forbidden", actor: user };
+  if (!can("CUSTOMER", permission) && staffMfaRequired() && !(await hasTwoFactor())) {
+    return { ok: false, reason: "mfa_required", actor: user };
+  }
+  return { ok: true, user };
+}
+
 /** For JSON APIs: the signed-in staff member with two-step sign-in, or null (the caller answers 401/403). */
 export async function getStaffForApi(): Promise<AppUser | null> {
   const user = await getCurrentUser();
