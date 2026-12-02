@@ -8,6 +8,7 @@ export const ACTIVITY_AREAS = {
   account: "Sign-in & account",
   appointments: "Appointments",
   billing: "Invoices & payments",
+  orders: "Orders",
   chat: "Live chat",
   contact: "Messages",
   customers: "Customers",
