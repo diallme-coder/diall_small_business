@@ -85,9 +85,9 @@ function providerOver(fetchImpl: FetchLike): (indicator: Indicator, apiKey: stri
   return (indicator, apiKey) => executeProviderRequest(fetchImpl, buildProviderRequest(indicator, apiKey), { retryDelayMs: 1 });
 }
 
-test("only admins hold security.lookup", () => {
+test("staff and admins hold security.lookup, customers and signed-out visitors do not", () => {
   assert.ok(can("ADMIN", "security.lookup"));
-  assert.ok(!can("STAFF", "security.lookup"));
+  assert.ok(can("STAFF", "security.lookup"));
   assert.ok(!can("CUSTOMER", "security.lookup"));
   assert.ok(!can(null, "security.lookup"));
 });
