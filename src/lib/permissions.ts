@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "User", STAFF: "Staf
 
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   CUSTOMER: "Their own account; browses and selects library images.",
-  STAFF: "Everything a user can do, plus the staff area: customers, appointments, shipping, billing, inbox, Workplace forms.",
+  STAFF: "Everything a user can do, plus the staff area: customers, appointments, shipping, billing, inbox, Workplace forms, threat-intel lookups.",
   ADMIN: "Everything staff can do, plus the image library, business settings, user roles, the activity history and threat-intel lookups.",
 };
 
@@ -27,7 +27,7 @@ const PERMISSIONS = {
   "activity.view": ["ADMIN"],
   "workplace.use": ["STAFF", "ADMIN"],
   "workplace.templates": ["ADMIN"],
-  "security.lookup": ["ADMIN"],
+  "security.lookup": ["STAFF", "ADMIN"],
 } as const satisfies Record<string, ReadonlyArray<Role>>;
 
 export type Permission = keyof typeof PERMISSIONS;
