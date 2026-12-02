@@ -37,6 +37,7 @@ model User {
   documentsUploaded Document[]          @relation("DocumentUploader")
   documentLogs      DocumentAccessLog[]
   invoicesCreated   Invoice[]           @relation("InvoiceCreator")
+  ordersCreated     Order[]             @relation("OrderCreator")
   shipmentsCreated  Shipment[]          @relation("ShipmentCreator")
   imagesUploaded    LibraryImage[]      @relation("ImageUploader")
   imagesReviewed    LibraryImage[]      @relation("ImageReviewer")
@@ -97,6 +98,7 @@ model Customer {
   documents    Document[]
   taxReturns   TaxReturn[]
   invoices     Invoice[]
+  orders       Order[]
   receipts     Receipt[]
   shipments    Shipment[]
   filledForms  FilledForm[]
@@ -343,6 +345,15 @@ enum InvoiceStatus {
   VOID
 }
 
+/// A bundle of services with a price agreed before work starts. Billing stays on Invoice.
+enum OrderStatus {
+  REQUESTED
+  QUOTED
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
 enum LineKind {
   TAX_SERVICE
   SHIPPING
@@ -376,6 +387,7 @@ model Invoice {
 
   items   InvoiceItem[]
   receipt Receipt?
+  order   Order?
 
   @@index([customerId, createdAt])
   @@index([status, paidAt])
@@ -684,4 +696,40 @@ model FilledFormVersion {
   createdAt    DateTime   @default(now())
 
   @@unique([filledFormId, version])
+}
+
+model Order {
+  id            String       @id @default(cuid())
+  number        String       @unique @db.VarChar(20)
+  customerId    String
+  customer      Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdById   String
+  createdBy     User         @relation("OrderCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  status        OrderStatus  @default(REQUESTED)
+  // Shown to the customer on the quote.
+  notes         String?      @db.VarChar(1000)
+  // Staff only. Never shown to customers.
+  staffNote     String?      @db.VarChar(1000)
+  cancelReason  String?      @db.VarChar(500)
+  cancelledAt   DateTime?
+  // Set when the order is confirmed. Payment lives on the invoice.
+  invoiceId     String?      @unique
+  invoice       Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  items         OrderItem[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  kind            LineKind
+  description     String   @db.VarChar(200)
+  quantity        Int      @default(1)
+  // Null until the order is quoted.
+  unitAmountCents Int?
 }
