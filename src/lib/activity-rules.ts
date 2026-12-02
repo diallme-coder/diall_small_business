@@ -21,6 +21,7 @@ export const ACTIVITY_AREAS = {
   users: "Users & roles",
   activity: "Activity history",
   workplace: "Workplace forms",
+  security: "Security lookups",
 } as const;
 export type ActivityArea = keyof typeof ACTIVITY_AREAS;
 

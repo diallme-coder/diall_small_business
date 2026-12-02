@@ -16,33 +16,45 @@ export type ActivityEntry = {
   details?: Record<string, unknown>;
 };
 
+/** The AuditEvent row for one entry. Shared by logActivity (best effort) and logAuditStrict (throws). */
+async function auditRowFor(entry: ActivityEntry) {
+  const actor = entry.actor;
+  const who: { actorId: string | null; actorEmail: string | null; actorRole: ActorRole } =
+    actor === "system"
+      ? { actorId: null, actorEmail: null, actorRole: "SYSTEM" }
+      : "id" in actor
+        ? { actorId: actor.id, actorEmail: actor.email, actorRole: actorRoleOf(actor.role) }
+        : { actorId: null, actorEmail: actor.guestEmail?.toLowerCase().slice(0, 200) ?? null, actorRole: "GUEST" };
+  const details = safeDetails(entry.details);
+  return {
+    ...who,
+    kind: entry.kind,
+    area: entry.area,
+    action: entry.action.slice(0, 60),
+    summary: entry.summary.replace(/\s+/g, " ").trim().slice(0, 300),
+    targetType: entry.target?.type.slice(0, 40) ?? null,
+    targetId: entry.target?.id.slice(0, 60) ?? null,
+    details: details ?? Prisma.DbNull,
+    ip: actor === "system" ? null : await clientIp().catch(() => null),
+  };
+}
+
+/**
+ * Like logActivity, but a failed write throws. Use it where the action must not happen, or its
+ * result must not be shown, unless the record exists (security lookups). The IP lookup still falls
+ * back to null, as in logActivity: a missing IP does not block the record.
+ */
+export async function logAuditStrict(entry: ActivityEntry): Promise<void> {
+  await db.auditEvent.create({ data: await auditRowFor(entry) });
+}
+
 /**
  * Records one event in the activity history. Never throws and never blocks the user's action:
  * a failure to record is logged to the server console instead.
  */
 export async function logActivity(entry: ActivityEntry): Promise<void> {
   try {
-    const actor = entry.actor;
-    const who: { actorId: string | null; actorEmail: string | null; actorRole: ActorRole } =
-      actor === "system"
-        ? { actorId: null, actorEmail: null, actorRole: "SYSTEM" }
-        : "id" in actor
-          ? { actorId: actor.id, actorEmail: actor.email, actorRole: actorRoleOf(actor.role) }
-          : { actorId: null, actorEmail: actor.guestEmail?.toLowerCase().slice(0, 200) ?? null, actorRole: "GUEST" };
-    const details = safeDetails(entry.details);
-    await db.auditEvent.create({
-      data: {
-        ...who,
-        kind: entry.kind,
-        area: entry.area,
-        action: entry.action.slice(0, 60),
-        summary: entry.summary.replace(/\s+/g, " ").trim().slice(0, 300),
-        targetType: entry.target?.type.slice(0, 40) ?? null,
-        targetId: entry.target?.id.slice(0, 60) ?? null,
-        details: details ?? Prisma.DbNull,
-        ip: actor === "system" ? null : await clientIp().catch(() => null),
-      },
-    });
+    await db.auditEvent.create({ data: await auditRowFor(entry) });
   } catch (error) {
     console.error("Activity: could not record", entry.action, error instanceof Error ? error.message : error);
   }
