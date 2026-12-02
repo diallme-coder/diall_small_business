@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { BUSINESS } from "@/lib/business";
 import { summarize } from "@/lib/billing";
 import { businessYear, monthStartUtc, todayISO } from "@/lib/business-time";
 import { formatCents } from "@/lib/money";
-import { Card, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { StatCard } from "@/components/shell/StatCard";
 
 export const metadata: Metadata = { title: "Reports" };
@@ -70,7 +71,7 @@ async function loadReports() {
 }
 
 export default async function AdminReportsPage() {
-  await requireStaff();
+  const user = await requireStaff();
   const report = await loadReports();
 
   const thisMonth = report.revenue[report.revenue.length - 1]!;
@@ -78,7 +79,11 @@ export default async function AdminReportsPage() {
 
   return (
     <>
-      <PageHeader title="Reports" description="Business totals. Months follow New York time." />
+      <PageHeader
+        title="Reports"
+        description="Business totals. Months follow New York time."
+        actions={can(user.role, "security.lookup") ? <ButtonLink href="/admin/security-lookup">Security lookup</ButtonLink> : undefined}
+      />
 
       <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total customers" value={report.customers.toLocaleString("en-US")} />
