@@ -21,6 +21,9 @@ import {
   type ProviderOutcome,
 } from "../src/lib/security-lookup";
 
+/** The declaration every lookup must carry: a security source and a not-personal-data confirmation. */
+const DECL = { source: "security_alert", notPersonalData: true } as const;
+
 const KEY = "SENTINEL-PROVIDER-KEY-7f3a";
 const AUDIT_KEY = "SENTINEL-AUDIT-KEY-91c2";
 const ADMIN = { id: "admin-1", email: "admin@example.com", role: "ADMIN" as const };
@@ -92,7 +95,7 @@ test("only admins hold security.lookup", () => {
 test("a non-admin is denied, makes no provider call, and the denial is audited", async () => {
   for (const actor of [CUSTOMER, STAFF]) {
     const { deps, audits, providerCalls } = harness({ check: { ok: false, reason: "forbidden", actor } });
-    const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+    const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
     assert.deepEqual(result, failure("forbidden"));
     assert.equal(providerCalls.length, 0);
     assert.equal(audits.length, 1);
@@ -104,7 +107,7 @@ test("a non-admin is denied, makes no provider call, and the denial is audited",
 test("once a caller is over the denial limit, no more denied rows are written", async () => {
   const { deps, audits, providerCalls } = harness({ check: { ok: false, reason: "forbidden", actor: null } });
   deps.denialLimited = async () => true;
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("rate_limited"));
   assert.equal(audits.length, 0);
   assert.equal(providerCalls.length, 0);
@@ -113,14 +116,14 @@ test("once a caller is over the denial limit, no more denied rows are written", 
 test("a denial under the limit is still audited", async () => {
   const { deps, audits } = harness({ check: { ok: false, reason: "forbidden", actor: null } });
   deps.denialLimited = async () => false;
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("forbidden"));
   assert.equal(audits.length, 1);
 });
 
 test("a signed-out caller is denied and the denial is audited with no actor", async () => {
   const { deps, audits, providerCalls } = harness({ check: { ok: false, reason: "unauthenticated", actor: null } });
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.equal(result.ok, false);
   assert.equal(providerCalls.length, 0);
   assert.equal(audits.length, 1);
@@ -135,48 +138,48 @@ test("an admin without two-step sign-in is denied before any configuration is re
     configRead = true;
     return { apiKey: KEY, auditKey: AUDIT_KEY };
   };
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("forbidden"));
   assert.equal(configRead, false);
   assert.equal(audits[0].action, "security.lookup.denied");
 });
 
 const HOSTILE: Array<{ name: string; input: unknown; reason: string }> = [
-  { name: "shell metacharacters", input: { type: "ip", value: "1.1.1.1; rm -rf /" }, reason: "pattern" },
-  { name: "shell AND operator", input: { type: "ip", value: "1.1.1.1 && id" }, reason: "pattern" },
-  { name: "trailing CRLF", input: { type: "ip", value: "1.1.1.1\r\n" }, reason: "pattern" },
-  { name: "LF header injection", input: { type: "ip", value: "1.1.1.1\nHost: evil.com" }, reason: "pattern" },
-  { name: "CRLF header injection in domain", input: { type: "domain", value: "example.com\r\nX-Injected: 1" }, reason: "pattern" },
-  { name: "NUL byte", input: { type: "domain", value: "example.com\u0000" }, reason: "pattern" },
-  { name: "ANSI escape", input: { type: "domain", value: "example.com\u001b[31m" }, reason: "pattern" },
-  { name: "path traversal", input: { type: "domain", value: "../../etc/passwd" }, reason: "pattern" },
-  { name: "traversal after host", input: { type: "domain", value: "evil.com/../x" }, reason: "pattern" },
-  { name: "at sign", input: { type: "domain", value: "a@b.com" }, reason: "pattern" },
-  { name: "query string", input: { type: "domain", value: "example.com?x=1" }, reason: "pattern" },
-  { name: "fragment", input: { type: "domain", value: "example.com#frag" }, reason: "pattern" },
-  { name: "encoded dots", input: { type: "domain", value: "%2e%2e" }, reason: "pattern" },
-  { name: "encoded slash", input: { type: "domain", value: "example.com%2F..%2Fx" }, reason: "pattern" },
-  { name: "metadata address as a domain", input: { type: "domain", value: "169.254.169.254" }, reason: "pattern" },
-  { name: "URL as a domain", input: { type: "domain", value: "http://169.254.169.254/" }, reason: "pattern" },
-  { name: "domain sent as ip (wrong type)", input: { type: "ip", value: "example.com" }, reason: "pattern" },
-  { name: "ip sent as sha256 (wrong type)", input: { type: "sha256", value: "1.1.1.1" }, reason: "pattern" },
-  { name: "octet out of range", input: { type: "ip", value: "1.1.1.256" }, reason: "pattern" },
-  { name: "leading space", input: { type: "ip", value: " 1.1.1.1" }, reason: "pattern" },
-  { name: "empty value", input: { type: "ip", value: "" }, reason: "pattern" },
-  { name: "unicode domain", input: { type: "domain", value: "exämple.com" }, reason: "pattern" },
-  { name: "trailing space", input: { type: "ip", value: "1.1.1.1 " }, reason: "pattern" },
-  { name: "Kelvin sign that lower-cases to k", input: { type: "domain", value: "Kample.com" }, reason: "pattern" },
-  { name: "fullwidth dot", input: { type: "domain", value: "example．com" }, reason: "pattern" },
-  { name: "oversized domain", input: { type: "domain", value: "a.".repeat(127) + "com" }, reason: "length" },
-  { name: "one megabyte value", input: { type: "ip", value: "1".repeat(1_000_000) }, reason: "length" },
-  { name: "unknown type", input: { type: "url", value: "example.com" }, reason: "type" },
+  { name: "shell metacharacters", input: { ...DECL, type: "ip", value: "1.1.1.1; rm -rf /" }, reason: "pattern" },
+  { name: "shell AND operator", input: { ...DECL, type: "ip", value: "1.1.1.1 && id" }, reason: "pattern" },
+  { name: "trailing CRLF", input: { ...DECL, type: "ip", value: "1.1.1.1\r\n" }, reason: "pattern" },
+  { name: "LF header injection", input: { ...DECL, type: "ip", value: "1.1.1.1\nHost: evil.com" }, reason: "pattern" },
+  { name: "CRLF header injection in domain", input: { ...DECL, type: "domain", value: "example.com\r\nX-Injected: 1" }, reason: "pattern" },
+  { name: "NUL byte", input: { ...DECL, type: "domain", value: "example.com\u0000" }, reason: "pattern" },
+  { name: "ANSI escape", input: { ...DECL, type: "domain", value: "example.com\u001b[31m" }, reason: "pattern" },
+  { name: "path traversal", input: { ...DECL, type: "domain", value: "../../etc/passwd" }, reason: "pattern" },
+  { name: "traversal after host", input: { ...DECL, type: "domain", value: "evil.com/../x" }, reason: "pattern" },
+  { name: "at sign", input: { ...DECL, type: "domain", value: "a@b.com" }, reason: "pattern" },
+  { name: "query string", input: { ...DECL, type: "domain", value: "example.com?x=1" }, reason: "pattern" },
+  { name: "fragment", input: { ...DECL, type: "domain", value: "example.com#frag" }, reason: "pattern" },
+  { name: "encoded dots", input: { ...DECL, type: "domain", value: "%2e%2e" }, reason: "pattern" },
+  { name: "encoded slash", input: { ...DECL, type: "domain", value: "example.com%2F..%2Fx" }, reason: "pattern" },
+  { name: "metadata address as a domain", input: { ...DECL, type: "domain", value: "169.254.169.254" }, reason: "pattern" },
+  { name: "URL as a domain", input: { ...DECL, type: "domain", value: "http://169.254.169.254/" }, reason: "pattern" },
+  { name: "domain sent as ip (wrong type)", input: { ...DECL, type: "ip", value: "example.com" }, reason: "pattern" },
+  { name: "ip sent as sha256 (wrong type)", input: { ...DECL, type: "sha256", value: "1.1.1.1" }, reason: "pattern" },
+  { name: "octet out of range", input: { ...DECL, type: "ip", value: "1.1.1.256" }, reason: "pattern" },
+  { name: "leading space", input: { ...DECL, type: "ip", value: " 1.1.1.1" }, reason: "pattern" },
+  { name: "empty value", input: { ...DECL, type: "ip", value: "" }, reason: "pattern" },
+  { name: "unicode domain", input: { ...DECL, type: "domain", value: "exämple.com" }, reason: "pattern" },
+  { name: "trailing space", input: { ...DECL, type: "ip", value: "1.1.1.1 " }, reason: "pattern" },
+  { name: "Kelvin sign that lower-cases to k", input: { ...DECL, type: "domain", value: "Kample.com" }, reason: "pattern" },
+  { name: "fullwidth dot", input: { ...DECL, type: "domain", value: "example．com" }, reason: "pattern" },
+  { name: "oversized domain", input: { ...DECL, type: "domain", value: "a.".repeat(127) + "com" }, reason: "length" },
+  { name: "one megabyte value", input: { ...DECL, type: "ip", value: "1".repeat(1_000_000) }, reason: "length" },
+  { name: "unknown type", input: { ...DECL, type: "url", value: "example.com" }, reason: "type" },
   { name: "missing type", input: { value: "1.1.1.1" }, reason: "type" },
-  { name: "numeric value", input: { type: "ip", value: 1 }, reason: "type" },
-  { name: "caller-supplied key", input: { type: "ip", value: "1.1.1.1", apiKey: "x" }, reason: "unknown_field" },
-  { name: "caller-supplied URL", input: { type: "ip", value: "1.1.1.1", url: "https://evil.example/" }, reason: "unknown_field" },
-  { name: "caller-supplied host", input: { type: "domain", value: "example.com", host: "evil.example" }, reason: "unknown_field" },
-  { name: "caller-supplied actor id", input: { type: "ip", value: "1.1.1.1", actorId: "someone-else" }, reason: "unknown_field" },
-  { name: "caller-supplied role", input: { type: "ip", value: "1.1.1.1", role: "ADMIN" }, reason: "unknown_field" },
+  { name: "numeric value", input: { ...DECL, type: "ip", value: 1 }, reason: "type" },
+  { name: "caller-supplied key", input: { ...DECL, type: "ip", value: "1.1.1.1", apiKey: "x" }, reason: "unknown_field" },
+  { name: "caller-supplied URL", input: { ...DECL, type: "ip", value: "1.1.1.1", url: "https://evil.example/" }, reason: "unknown_field" },
+  { name: "caller-supplied host", input: { ...DECL, type: "domain", value: "example.com", host: "evil.example" }, reason: "unknown_field" },
+  { name: "caller-supplied actor id", input: { ...DECL, type: "ip", value: "1.1.1.1", actorId: "someone-else" }, reason: "unknown_field" },
+  { name: "caller-supplied role", input: { ...DECL, type: "ip", value: "1.1.1.1", role: "ADMIN" }, reason: "unknown_field" },
   { name: "null input", input: null, reason: "type" },
   { name: "string input", input: "1.1.1.1", reason: "type" },
   { name: "array input", input: ["ip", "1.1.1.1"], reason: "type" },
@@ -199,10 +202,10 @@ test("hostile or malformed input is rejected, the provider is never called, and 
 });
 
 test("valid indicators are accepted and normalized", () => {
-  assert.deepEqual(parseIndicatorInput({ type: "ip", value: "203.0.113.7" }), { ok: true, indicator: { type: "ip", value: "203.0.113.7" } });
-  assert.deepEqual(parseIndicatorInput({ type: "domain", value: "Example.COM" }), { ok: true, indicator: { type: "domain", value: "example.com" } });
+  assert.deepEqual(parseIndicatorInput({ ...DECL, type: "ip", value: "203.0.113.7" }), { ok: true, source: "security_alert", indicator: { type: "ip", value: "203.0.113.7" } });
+  assert.deepEqual(parseIndicatorInput({ ...DECL, type: "domain", value: "Example.COM" }), { ok: true, source: "security_alert", indicator: { type: "domain", value: "example.com" } });
   const hash = "A".repeat(64);
-  assert.deepEqual(parseIndicatorInput({ type: "sha256", value: hash }), { ok: true, indicator: { type: "sha256", value: hash.toLowerCase() } });
+  assert.deepEqual(parseIndicatorInput({ ...DECL, type: "sha256", value: hash }), { ok: true, source: "security_alert", indicator: { type: "sha256", value: hash.toLowerCase() } });
 });
 
 test("the request host and path come from code: input cannot change them", () => {
@@ -217,7 +220,7 @@ test("a valid domain reaches only the fixed host, with the key in the header and
   const { fetchImpl, calls } = recordingFetch(json(200, SAMPLE_BODY));
   const { deps } = harness({ provider: undefined });
   deps.provider = providerOver(fetchImpl);
-  const result = await runSecurityLookup(deps, { type: "domain", value: "example.com" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "domain", value: "example.com" });
   assert.equal(result.ok, true);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://www.virustotal.com/api/v3/domains/example.com");
@@ -237,19 +240,19 @@ test("with the provider key unset, nothing is fetched and the caller learns only
   const { fetchImpl, calls } = recordingFetch(json(200, SAMPLE_BODY));
   const { deps, audits } = harness({ config: { apiKey: null, auditKey: AUDIT_KEY } });
   deps.provider = providerOver(fetchImpl);
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("not_configured"));
   assert.equal(calls.length, 0);
   assert.equal(audits[0].action, "security.lookup.not_configured");
 
   const unsetAudit = harness({ config: { apiKey: KEY, auditKey: null } });
-  assert.deepEqual(await runSecurityLookup(unsetAudit.deps, { type: "ip", value: "203.0.113.7" }), failure("not_configured"));
+  assert.deepEqual(await runSecurityLookup(unsetAudit.deps, { ...DECL, type: "ip", value: "203.0.113.7" }), failure("not_configured"));
   assert.equal(unsetAudit.providerCalls.length, 0);
 });
 
 test("a non-admin learns nothing about configuration: forbidden is answered before not_configured", async () => {
   const { deps, providerCalls } = harness({ check: { ok: false, reason: "forbidden", actor: CUSTOMER }, config: { apiKey: null, auditKey: null } });
-  assert.deepEqual(await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" }), failure("forbidden"));
+  assert.deepEqual(await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" }), failure("forbidden"));
   assert.equal(providerCalls.length, 0);
 });
 
@@ -265,7 +268,7 @@ test("the provider key never appears in the output, the audit rows or the consol
     };
     const { deps, audits } = harness();
     deps.provider = providerOver(failingFetch);
-    const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+    const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
     assert.deepEqual(result, failure("upstream_error"));
     assert.ok(!JSON.stringify(result).includes(KEY));
     assert.ok(!JSON.stringify(audits).includes(KEY));
@@ -285,7 +288,7 @@ test("the provider key never appears when the response body echoes it, and upstr
   const reflecting = recordingFetch(json(200, { data: { attributes: { last_analysis_stats: { malicious: 1 }, tags: [KEY] } } }));
   const { deps, audits } = harness();
   deps.provider = providerOver(reflecting.fetchImpl);
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.equal(result.ok, true);
   assert.ok(!JSON.stringify(result).includes(KEY));
   assert.ok(!JSON.stringify(audits).includes(KEY));
@@ -305,7 +308,7 @@ test("the fingerprint is keyed, never equals the raw value, and changes with the
 
 test("a successful lookup audits the fingerprint and the verdict counts, never the raw value", async () => {
   const { deps, audits } = harness();
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.equal(result.ok, true);
   assert.equal(audits.length, 1);
   assert.equal(audits[0].action, "security.lookup.succeeded");
@@ -334,7 +337,7 @@ test("a provider timeout returns upstream_timeout, is audited as failed, and is 
   assert.equal(attempts, 1);
 
   const { deps, audits } = harness({ provider: async () => ({ ok: false, code: "upstream_timeout" }) });
-  assert.deepEqual(await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" }), failure("upstream_timeout"));
+  assert.deepEqual(await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" }), failure("upstream_timeout"));
   assert.equal(audits[0].action, "security.lookup.failed");
   assert.equal(audits[0].details.code, "upstream_timeout");
 });
@@ -395,20 +398,20 @@ test("the result is built from numbers only: strings and markup from upstream ar
 
 test("if the success audit cannot be written, the result is withheld", async () => {
   const { deps } = harness({ auditFails: true });
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("internal_error"));
   assert.equal("verdict" in result, false);
 });
 
 test("if the denial audit cannot be written, the caller gets internal_error, not a silent allow", async () => {
   const { deps, providerCalls } = harness({ check: { ok: false, reason: "forbidden", actor: CUSTOMER }, auditFails: true });
-  assert.deepEqual(await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" }), failure("internal_error"));
+  assert.deepEqual(await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" }), failure("internal_error"));
   assert.equal(providerCalls.length, 0);
 });
 
 test("if the invalid-input audit cannot be written, nothing is returned as a success", async () => {
   const { deps, providerCalls } = harness({ auditFails: true });
-  assert.deepEqual(await runSecurityLookup(deps, { type: "ip", value: "1.1.1.1\r\n" }), failure("internal_error"));
+  assert.deepEqual(await runSecurityLookup(deps, { ...DECL, type: "ip", value: "1.1.1.1\r\n" }), failure("internal_error"));
   assert.equal(providerCalls.length, 0);
 });
 
@@ -417,7 +420,7 @@ test("a thrown permission check becomes internal_error with no raw error text", 
   deps.checkPermission = async () => {
     throw new Error("clerk session for admin@example.com unavailable");
   };
-  const result = await runSecurityLookup(deps, { type: "ip", value: "203.0.113.7" });
+  const result = await runSecurityLookup(deps, { ...DECL, type: "ip", value: "203.0.113.7" });
   assert.deepEqual(result, failure("internal_error"));
   assert.ok(!JSON.stringify(result).includes("example.com"));
 });
@@ -434,4 +437,32 @@ test("the page's value patterns and rate_limited text match the server's (no dri
   }
   assert.deepEqual(failure("rate_limited"), { ok: false, code: "rate_limited", message: "Too many lookups. Wait a few minutes, then try again." });
   assert.ok(form.includes("Too many lookups. Wait a few minutes, then try again."), "the page shows the same rate_limited text");
+});
+
+test("a lookup without a source or without the not-personal-data confirmation is rejected before any provider call", async () => {
+  const base = { type: "ip", value: "203.0.113.7" };
+  const cases: Array<{ name: string; input: unknown }> = [
+    { name: "no source", input: { ...base, notPersonalData: true } },
+    { name: "unknown source", input: { ...base, source: "customer_upload", notPersonalData: true } },
+    { name: "confirmation missing", input: { ...base, source: "security_alert" } },
+    { name: "confirmation false", input: { ...base, source: "security_alert", notPersonalData: false } },
+    { name: "confirmation as string", input: { ...base, source: "security_alert", notPersonalData: "true" } },
+  ];
+  for (const { name, input } of cases) {
+    const parsed = parseIndicatorInput(input);
+    assert.equal(parsed.ok, false, name);
+    if (!parsed.ok) assert.equal(parsed.reason, "source", name);
+    const { deps, audits, providerCalls } = harness();
+    assert.deepEqual(await runSecurityLookup(deps, input), failure("invalid_input"), name);
+    assert.equal(providerCalls.length, 0, name);
+    assert.equal(audits[0].action, "security.lookup.invalid_input", name);
+  }
+});
+
+test("the audit row records the declared source category but never the indicator value", async () => {
+  const { deps, audits } = harness();
+  await runSecurityLookup(deps, { ...DECL, type: "domain", value: "phish.example.net" });
+  const serialised = JSON.stringify(audits);
+  assert.equal(audits.at(-1)?.details.source, "security_alert");
+  assert.ok(!serialised.includes("phish.example.net"));
 });
