@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SITE_VIDEO_KEY_PATTERN } from "./site-video";
 
 // The look of the site: colors, fonts, hero text, which home-page sections show, and approved logo and
 // header images. Pure and client-safe, so the admin preview and the server share one set of rules.
@@ -49,6 +50,8 @@ export type Appearance = {
   logoImageId: string | null;
   /** Approved library image shown in the hero in place of the illustration, or null. */
   headerImageId: string | null;
+  /** Video shown on the home page under the hero, or null. Stored in the private file store and served by /api/appearance/video. */
+  heroVideoKey: string | null;
 };
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -60,6 +63,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   sections: { promotions: true, receipts: true, community: true, faq: true, newsletter: true },
   logoImageId: null,
   headerImageId: null,
+  heroVideoKey: null,
 };
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit color such as #12305a.");
@@ -74,6 +78,8 @@ export const appearanceSchema = z.object({
   sections: z.object(Object.fromEntries(Object.keys(SECTION_LABELS).map((k) => [k, z.boolean()])) as Record<SectionKey, z.ZodBoolean>),
   logoImageId: imageId.nullable(),
   headerImageId: imageId.nullable(),
+  // Defaulted, so a look saved before videos existed still parses instead of falling back to the defaults.
+  heroVideoKey: z.string().regex(SITE_VIDEO_KEY_PATTERN, "Upload an MP4 or WebM video.").nullable().default(null),
 });
 
 /** The saved look, or the defaults when nothing valid is saved. */
