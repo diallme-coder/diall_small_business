@@ -35,7 +35,13 @@ export async function BookingSection() {
           </ButtonLink>
         </div>
         <Card className="p-5 sm:p-6">
-          <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} services={bookableServices(business.services)} />
+          <BookingForm
+            hoursText={hoursSummary(business.hours)}
+            phone={business.phone}
+            phoneE164={business.phoneE164}
+            services={bookableServices(business.services)}
+            schedule={{ hours: business.hours, closedDates: business.closedDates }}
+          />
         </Card>
       </div>
     </Section>

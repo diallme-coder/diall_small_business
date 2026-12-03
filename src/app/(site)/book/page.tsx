@@ -31,7 +31,13 @@ export default async function BookPage() {
       <div className="mb-6">
         <TaxRightsNotice />
       </div>
-      <BookingForm hoursText={hoursSummary(business.hours)} phone={business.phone} phoneE164={business.phoneE164} services={services} />
+      <BookingForm
+        hoursText={hoursSummary(business.hours)}
+        phone={business.phone}
+        phoneE164={business.phoneE164}
+        services={services}
+        schedule={{ hours: business.hours, closedDates: business.closedDates }}
+      />
     </div>
   );
 }

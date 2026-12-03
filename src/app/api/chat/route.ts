@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const conversation = await db.chatConversation.findFirst({ where: { userId: user.id }, orderBy: { createdAt: "desc" } });
-  const officeOpen = isOfficeOpen(business.weeklyHours, BUSINESS.timeZone);
+  const officeOpen = isOfficeOpen(business.weeklyHours, BUSINESS.timeZone, new Date(), business.closedDates);
   if (!conversation) return jsonResponse({ enabled: true, officeOpen, conversation: null, messages: [], unread: 0 });
 
   const [messages, unread] = await Promise.all([

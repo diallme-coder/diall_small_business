@@ -145,6 +145,8 @@ model Appointment {
   language   String             @default("English")
   notes      String?            @db.VarChar(500)
   staffNote  String?            @db.VarChar(1000)
+  // Set when the day-before reminder went out, or when the confirmation already covered it.
+  reminderSentAt DateTime?
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
 

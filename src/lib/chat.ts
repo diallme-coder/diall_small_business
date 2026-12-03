@@ -67,7 +67,7 @@ export async function botContextFor(mode: ChatModeName): Promise<BotContext> {
   return {
     business,
     hoursText: hoursSummary(business.hours),
-    officeOpen: isOfficeOpen(business.weeklyHours, BUSINESS.timeZone),
+    officeOpen: isOfficeOpen(business.weeklyHours, BUSINESS.timeZone, new Date(), business.closedDates),
     mode,
   };
 }

@@ -1,5 +1,6 @@
 // Live chat rules shared by the browser and the server. Client-safe.
 import type { BusinessProfile } from "./business-profile";
+import { todayISO } from "./business-time";
 import { containsCardLike, containsSsnLike } from "./sensitive-data";
 
 export const MAX_CHAT_MESSAGE = 2000;
@@ -29,8 +30,14 @@ export function uploadsAllowed(until: Date | string | null | undefined, now: Dat
   return until != null && new Date(until).getTime() > now.getTime();
 }
 
-/** Whether the office is open at `now`, using the saved weekly hours in the business time zone. */
-export function isOfficeOpen(weeklyHours: BusinessProfile["weeklyHours"], timeZone: string, now: Date = new Date()): boolean {
+/** Whether the office is open at `now`, using the saved weekly hours, closed days and business time zone. */
+export function isOfficeOpen(
+  weeklyHours: BusinessProfile["weeklyHours"],
+  timeZone: string,
+  now: Date = new Date(),
+  closedDates: readonly string[] = [],
+): boolean {
+  if (closedDates.includes(todayISO(now, timeZone))) return false;
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const weekday = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));

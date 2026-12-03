@@ -11,9 +11,10 @@ import { APPOINTMENT_SERVICE } from "@/lib/status-display";
 type Customer = { id: string; label: string };
 
 export function NewAppointmentForm({ customers, defaultDate }: { customers: Customer[]; defaultDate: string }) {
+  const [service, setService] = useState("TAX_FILING");
   const [date, setDate] = useState(defaultDate);
   const { pending, result, run } = useActionRunner(createAppointmentForCustomer);
-  const { slots, isLoading } = useAvailableSlots(date);
+  const { slots, isLoading } = useAvailableSlots(date, service);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -48,7 +49,7 @@ export function NewAppointmentForm({ customers, defaultDate }: { customers: Cust
           </Select>
         </Field>
         <Field id="new-service" label="Service" required error={fieldError(result, "service")}>
-          <Select id="new-service" name="service" required defaultValue="TAX_FILING">
+          <Select id="new-service" name="service" required value={service} onChange={(e) => setService(e.target.value)}>
             {Object.entries(APPOINTMENT_SERVICE).map(([value, { label }]) => (
               <option key={value} value={value}>{label}</option>
             ))}
@@ -58,7 +59,7 @@ export function NewAppointmentForm({ customers, defaultDate }: { customers: Cust
           <Input id="new-date" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field id="new-time" label="Time" required error={fieldError(result, "time")} hint={isLoading ? "Checking available times…" : slots.length === 0 ? "No open times that day" : "New York time"}>
-          <Select id="new-time" name="time" required defaultValue="" key={date} disabled={isLoading || slots.length === 0}>
+          <Select id="new-time" name="time" required defaultValue="" key={`${date}-${service}`} disabled={isLoading || slots.length === 0}>
             <option value="" disabled>Choose a time</option>
             {slots.map((s) => (
               <option key={s.time} value={s.time}>{s.label}</option>

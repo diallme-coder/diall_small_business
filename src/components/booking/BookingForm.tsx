@@ -2,24 +2,34 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { AppointmentService } from "@prisma/client";
 import { bookAppointment, type BookingConfirmation } from "@/app/actions/appointments";
 import { Button, ButtonLink, Card, Field, Input, Select, Textarea } from "@/components/ui";
 import { ActionNotice, fieldError, useActionRunner } from "@/components/forms/action-runner";
 import { Honeypot } from "@/components/forms/Honeypot";
-import { bookingWindow } from "@/lib/appointments";
-import { BUSINESS } from "@/lib/business";
-import { formatBusinessDateTime } from "@/lib/business-time";
+import { bookableSlots, bookingWindow, nextOpenDate, type ScheduleContext } from "@/lib/appointments";
+import { BUSINESS, type BookableService } from "@/lib/business";
+import { formatBusinessDateISO, formatBusinessDateTime } from "@/lib/business-time";
 import { APPOINTMENT_SERVICE } from "@/lib/status-display";
+import { trackEvent } from "@/lib/analytics-client";
 import { useAvailableSlots } from "./useAvailableSlots";
 
-type BookingFormProps = { hoursText: string; phone: string; phoneE164: string; services: ReadonlyArray<AppointmentService> };
+type BookingFormProps = {
+  hoursText: string;
+  phone: string;
+  phoneE164: string;
+  services: ReadonlyArray<BookableService>;
+  /** Opening hours and the days the office is closed, so a closed day can be skipped before asking the server. */
+  schedule: ScheduleContext;
+};
 
-export function BookingForm({ hoursText, phone, phoneE164, services }: BookingFormProps) {
-  const [bookable] = useState(() => bookingWindow(new Date()));
+export function BookingForm({ hoursText, phone, phoneE164, services, schedule }: BookingFormProps) {
+  const [now] = useState(() => new Date());
+  const [bookable] = useState(() => bookingWindow(now));
+  const [service, setService] = useState<BookableService | "">("");
   const [date, setDate] = useState("");
+  const [skippedDate, setSkippedDate] = useState<string | null>(null);
   const { pending, result, run } = useActionRunner(bookAppointment);
-  const { slots, error: slotsError, isLoading } = useAvailableSlots(date);
+  const { slots, error: slotsError, isLoading } = useAvailableSlots(date, service);
 
   const errorOf = (id: string) => fieldError(result, id);
   const fieldProps = (id: string) => ({
@@ -29,8 +39,24 @@ export function BookingForm({ hoursText, phone, phoneE164, services }: BookingFo
     "aria-describedby": errorOf(id) ? `${id}-error` : undefined,
   });
 
+  /**
+   * Sets the day, moving past the ones the office is closed on (holidays, closed weekdays, a day whose
+   * times have all passed) to the next day that has times, so the visitor is never left on a dead end.
+   */
+  function chooseDate(value: string, forService: BookableService | "") {
+    setSkippedDate(null);
+    setDate(value);
+    if (value === "" || forService === "") return;
+    if (bookableSlots(value, now, schedule, forService).length > 0) return;
+    const next = nextOpenDate(value, now, schedule, forService);
+    if (next === null || next === value) return;
+    setSkippedDate(value);
+    setDate(next);
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    trackEvent("booking.submitted");
     run(new FormData(event.currentTarget));
   }
 
@@ -38,14 +64,24 @@ export function BookingForm({ hoursText, phone, phoneE164, services }: BookingFo
     return <Confirmation confirmation={result.data as BookingConfirmation} phone={phone} phoneE164={phoneE164} />;
   }
 
-  const noTimes = date !== "" && !isLoading && !slotsError && slots.length === 0;
+  const noTimes = date !== "" && service !== "" && !isLoading && !slotsError && slots.length === 0;
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
       <ActionNotice result={result} />
 
       <Field id="service" label="Service" required error={errorOf("service")}>
-        <Select {...fieldProps("service")} required defaultValue="">
+        <Select
+          {...fieldProps("service")}
+          required
+          value={service}
+          onChange={(e) => {
+            const next = e.target.value as BookableService | "";
+            if (next) trackEvent("booking.service_selected");
+            setService(next);
+            chooseDate(date, next);
+          }}
+        >
           <option value="" disabled>Choose a service</option>
           {services.map((value) => (
             <option key={value} value={value}>{APPOINTMENT_SERVICE[value].label}</option>
@@ -75,17 +111,29 @@ export function BookingForm({ hoursText, phone, phoneE164, services }: BookingFo
             min={bookable.min}
             max={bookable.max}
             value={date}
-            onChange={(e) => setDate(e.target.value)}
+            onChange={(e) => chooseDate(e.target.value, service)}
           />
+          {skippedDate && (
+            <p role="status" className="text-sm text-ink-muted">
+              We are closed on {formatBusinessDateISO(skippedDate)}, so this is the next day with times: {formatBusinessDateISO(date)}.
+            </p>
+          )}
         </Field>
         <Field
           id="time"
           label="Preferred Time"
           required
           error={errorOf("time") ?? slotsError ?? (noTimes ? "No times are open that day. Please choose another date." : undefined)}
-          hint={date ? (isLoading ? "Checking available times…" : "New York time") : "Choose a date first"}
+          hint={date && service ? (isLoading ? "Checking available times…" : "New York time") : "Choose a service and date first"}
         >
-          <Select {...fieldProps("time")} required defaultValue="" disabled={!date || isLoading || slots.length === 0} key={date}>
+          <Select
+            {...fieldProps("time")}
+            required
+            defaultValue=""
+            disabled={!date || !service || isLoading || slots.length === 0}
+            key={`${date}-${service}`}
+            onChange={() => trackEvent("booking.time_selected")}
+          >
             <option value="" disabled>Choose a time</option>
             {slots.map((slot) => (
               <option key={slot.time} value={slot.time}>{slot.label}</option>

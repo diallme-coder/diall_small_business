@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { AppointmentService, AppointmentStatus, Prisma, type AppointmentSource } from "@prisma/client";
 import { z } from "zod";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
-import { findBookableSlot, openSlots, type Slot } from "@/lib/appointments";
+import { concurrentAppointments, findBookableSlot, openSlots, type BookedRange, type ScheduleContext, type Slot } from "@/lib/appointments";
+import { sendAppointmentEmail } from "@/lib/appointment-email";
 import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
-import { BUSINESS } from "@/lib/business";
+import { APPOINTMENTS, BUSINESS, type Business } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
 import { bookableServices } from "@/lib/business-profile";
-import { formatBusinessDateTime, formatBusinessTime, isValidDateISO } from "@/lib/business-time";
+import { dayBoundsUtc, formatBusinessDateTime, formatBusinessTime, isValidDateISO, todayISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
 import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
@@ -78,29 +79,36 @@ function revalidateAppointmentPages() {
   revalidatePath("/admin/appointments");
 }
 
-async function countBookingsByStart(slots: Slot[]): Promise<Map<number, number>> {
-  if (slots.length === 0) return new Map();
-  const grouped = await db.appointment.groupBy({
-    by: ["startsAt"],
-    where: { startsAt: { in: slots.map((s) => s.startsAt) }, status: { not: "CANCELLED" } },
-    _count: { _all: true },
-  });
-  return new Map(grouped.map((g) => [g.startsAt.getTime(), g._count._all]));
+/** Opening times and closed days, in the shape the slot rules expect. */
+function scheduleOf(business: Business): ScheduleContext {
+  return { hours: business.hours, closedDates: business.closedDates };
 }
 
-export async function getAvailableSlots(dateISO: string): Promise<ActionResult<SlotChoice[]>> {
-  const parsed = dateField.safeParse(dateISO);
-  if (!parsed.success) return fail("Choose a valid date.");
+/** Every appointment that touches that business day: what room and the daily limit are counted from. */
+async function bookingsOn(dateISO: string): Promise<BookedRange[]> {
+  const { start, end } = dayBoundsUtc(dateISO);
+  return db.appointment.findMany({
+    where: { status: { not: "CANCELLED" }, startsAt: { lt: end }, endsAt: { gt: start } },
+    select: { startsAt: true, endsAt: true },
+  });
+}
+
+export async function getAvailableSlots(dateISO: string, service: string): Promise<ActionResult<SlotChoice[]>> {
+  const parsedDate = dateField.safeParse(dateISO);
+  if (!parsedDate.success) return fail("Choose a valid date.");
+  const parsedService = serviceField.safeParse(service);
+  if (!parsedService.success) return fail("Choose a service.");
   if (await recordHitAndCheckLimit("appointment-slots", 60)) return fail(RATE_LIMIT_MESSAGE);
 
   const now = new Date();
-  const { hours } = await getBusiness();
-  const candidates = openSlots(parsed.data, now, new Map(), hours);
-  const booked = await countBookingsByStart(candidates);
-  return ok(openSlots(parsed.data, now, booked, hours).map(toSlotChoice));
+  const business = await getBusiness();
+  // A service switched off on the site has no times to offer; its option is not shown either.
+  if (!bookableServices(business.services).includes(parsedService.data)) return ok([]);
+  const booked = await bookingsOn(parsedDate.data);
+  return ok(openSlots(parsedDate.data, now, scheduleOf(business), parsedService.data, booked).map(toSlotChoice));
 }
 
-type CreateOutcome = { kind: "created" } | { kind: "full" } | { kind: "duplicate" } | { kind: "busy" };
+type CreateOutcome = { kind: "created"; id: string } | { kind: "full" } | { kind: "duplicate" } | { kind: "busy" };
 
 const MAX_BOOKING_ATTEMPTS = 2;
 
@@ -112,17 +120,24 @@ const MAX_BOOKING_ATTEMPTS = 2;
  */
 async function createWithinCapacity(data: Prisma.AppointmentUncheckedCreateInput): Promise<CreateOutcome> {
   const startsAt = data.startsAt as Date;
+  const endsAt = data.endsAt as Date;
   const checkDuplicate = data.source !== "GUEST";
+  const capacity = concurrentAppointments(data.service);
+  const day = dayBoundsUtc(todayISO(startsAt));
   const attempt = () =>
     db.$transaction(
       async (tx): Promise<CreateOutcome> => {
-        const active = { startsAt, status: { not: "CANCELLED" as const } };
-        if ((await tx.appointment.count({ where: active })) >= BUSINESS.appointmentsPerSlot) return { kind: "full" };
-        if (checkDuplicate && (await tx.appointment.count({ where: { ...active, customerId: data.customerId } }))) {
+        const active = { status: { not: "CANCELLED" as const } };
+        // Overlap, not an identical start: a 90-minute appointment occupies the slot that starts inside it.
+        const during = { ...active, startsAt: { lt: endsAt }, endsAt: { gt: startsAt } };
+        if (checkDuplicate && (await tx.appointment.count({ where: { ...during, customerId: data.customerId } }))) {
           return { kind: "duplicate" };
         }
-        await tx.appointment.create({ data });
-        return { kind: "created" };
+        if ((await tx.appointment.count({ where: during })) >= capacity) return { kind: "full" };
+        const onDay = await tx.appointment.count({ where: { ...active, startsAt: { gte: day.start, lt: day.end } } });
+        if (onDay >= APPOINTMENTS.perDay) return { kind: "full" };
+        const created = await tx.appointment.create({ data });
+        return { kind: "created", id: created.id };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
@@ -191,7 +206,7 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   if (!bookableServices(business.services).includes(input.service)) {
     return fail("Please check the highlighted fields.", { service: "We are not taking bookings for this service right now. Please call us." });
   }
-  const slot = findBookableSlot(input.date, input.time, new Date(), business.hours);
+  const slot = findBookableSlot(input.date, input.time, new Date(), scheduleOf(business), input.service, await bookingsOn(input.date));
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." });
 
   const confirmation = ok({ service: input.service, startsAtISO: slot.startsAt.toISOString() }, "Appointment requested.");
@@ -220,6 +235,20 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
     target: { type: "customer", id: owner.customerId },
   });
   revalidateAppointmentPages();
+
+  // The email is a courtesy: if it cannot go out, the appointment still stands and staff still call.
+  const now = new Date();
+  const confirmationSent = await sendAppointmentEmail(
+    "confirmation",
+    input.email,
+    { service: input.service, startsAt: slot.startsAt, name: input.name },
+    business,
+  ).catch(() => ({ sent: false as const, reason: "" }));
+  // Booked less than a reminder-lead ahead? That email already has the details, so the cron must not
+  // send a second one for the same appointment.
+  if (confirmationSent.sent && slot.startsAt.getTime() - now.getTime() <= APPOINTMENTS.reminderLeadHours * 3_600_000) {
+    await db.appointment.update({ where: { id: outcome.id }, data: { reminderSentAt: now } }).catch(() => undefined);
+  }
   return confirmation;
 }
 
@@ -288,7 +317,7 @@ export async function createAppointmentForCustomer(input: {
   if (!parsed.success) return fromZodError(parsed.error);
   const data = parsed.data;
 
-  const slot = findBookableSlot(data.date, data.time, new Date(), (await getBusiness()).hours);
+  const slot = findBookableSlot(data.date, data.time, new Date(), scheduleOf(await getBusiness()), data.service, await bookingsOn(data.date));
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available." });
 
   const customer = await db.customer.findFirst({ where: { id: data.customerId, deletedAt: null }, select: { id: true } });
