@@ -52,18 +52,30 @@ html {
 }
 
 /* While the phone menu sheet is open the page behind it must not scroll, and the header it hangs from has
-   to paint above the floating widgets (quick actions at z-30, chat at z-40). Both follow the panel's own
-   hidden state, so no script has to touch <body>.
+   to paint above the floating widgets (quick actions at z-30, chat at z-40).
 
-   :has() is Baseline (Chrome 105+, Safari 15.4+, Firefox 121+). Only these two rules are lost on older
-   engines: the sheet still opens, closes and scrolls; the page behind it scrolls too, and the chat bubble
-   can paint over the sheet's lower edge. Keep the effects cosmetic so that degradation stays acceptable. */
+   :has() is Baseline (Chrome 105+, Safari 15.4+, Firefox 121+). It lets both effects follow the panel's own
+   hidden state, so on those engines CSS alone does it and no script touches <body>. An engine without
+   :has() cannot look from the panel up to its ancestors, so MobileMenu puts data-mobile-menu-open on <html>
+   and on the header itself and the guarded block below does the same two things; that block never applies
+   where :has() works. */
 body:has(#mobile-menu:not([hidden])) {
   overflow: hidden;
 }
 
 header:has(#mobile-menu:not([hidden])) {
   z-index: 60;
+}
+
+/* The same scroll lock and the same stacking order, for browsers that cannot run the rules above. */
+@supports not selector(:has(*)) {
+  html[data-mobile-menu-open] body {
+    overflow: hidden;
+  }
+
+  header[data-mobile-menu-open] {
+    z-index: 60;
+  }
 }
 
 /* Airmail-style edge: the brand's parcel-border device, used under the hero and above the footer. */

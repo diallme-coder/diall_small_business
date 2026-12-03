@@ -7,7 +7,8 @@ import { Icon } from "./Icon";
 /**
  * Disclosure pattern: a button toggles the panel under the header. Escape closes it and returns focus to
  * the button. While it is open, two rules in globals.css keyed on the panel's own `hidden` state lock page
- * scroll and lift the header above the floating widgets, so no script has to touch <body>.
+ * scroll and lift the header above the floating widgets, so no script has to touch <body>. Browsers without
+ * :has() get the same two effects from the attribute set in the second effect instead.
  */
 export function MobileMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -19,6 +20,27 @@ export function MobileMenu({ children }: { children: ReactNode }) {
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  // Browsers without :has() cannot let CSS see that the panel below is open, so the scroll lock and the
+  // header's stacking order come from an attribute on <html> and on the header, read by the @supports block
+  // in globals.css. Engines with :has() return here and never touch the DOM: their CSS rules already do it.
+  useEffect(() => {
+    const supported = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("selector(:has(*))");
+    if (supported) return;
+    const root = document.documentElement;
+    const header = buttonRef.current?.closest("header") ?? null;
+    const release = () => {
+      root.removeAttribute("data-mobile-menu-open");
+      header?.removeAttribute("data-mobile-menu-open");
+    };
+    if (!open) {
+      release();
+      return;
+    }
+    root.setAttribute("data-mobile-menu-open", "");
+    header?.setAttribute("data-mobile-menu-open", "");
+    return release;
+  }, [open]);
 
   // The panel hangs under a sticky header that sits lower while the promo and sample banners are on
   // screen, so its room is whatever the viewport has left below the header. Measuring on open and on
