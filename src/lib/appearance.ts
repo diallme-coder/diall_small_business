@@ -62,6 +62,12 @@ export type Appearance = {
   heroVideoKey: string | null;
 };
 
+export type AppearancePreset = Pick<Appearance, "colors" | "bodyFont" | "displayFont"> & {
+  id: string;
+  name: string;
+  description: string;
+};
+
 export const DEFAULT_APPEARANCE: Appearance = {
   colors: Object.fromEntries(COLOR_TOKENS.map((t) => [t.key, t.fallback])) as Record<ColorKey, string>,
   bodyFont: "inter",
@@ -73,6 +79,80 @@ export const DEFAULT_APPEARANCE: Appearance = {
   headerImageId: null,
   heroVideoKey: null,
 };
+
+export const APPEARANCE_PRESETS: AppearancePreset[] = [
+  {
+    id: "bronx-classic",
+    name: "Bronx classic",
+    description: "The original navy, coral and warm-paper look.",
+    colors: { ...DEFAULT_APPEARANCE.colors },
+    bodyFont: "inter",
+    displayFont: "archivo",
+  },
+  {
+    id: "harbor-modern",
+    name: "Harbor modern",
+    description: "Cool coastal blues with crisp coral accents.",
+    colors: {
+      ...DEFAULT_APPEARANCE.colors,
+      navy: "#0D4661",
+      navyDark: "#082D3F",
+      navyMid: "#1B6B83",
+      signal: "#D05A3B",
+      signalDark: "#AD4028",
+      kraft: "#D1A66D",
+      ink: "#102638",
+      paper: "#FFFEFA",
+    },
+    bodyFont: "sourcesans",
+    displayFont: "montserrat",
+  },
+  {
+    id: "midnight-brass",
+    name: "Midnight & brass",
+    description: "Deep blue, burnished gold and editorial headings.",
+    colors: {
+      ...DEFAULT_APPEARANCE.colors,
+      navy: "#1D385E",
+      navyDark: "#0C2039",
+      navyMid: "#335987",
+      signal: "#C57B2C",
+      signalDark: "#8B4E17",
+      kraft: "#D3AA67",
+      ink: "#172334",
+      paper: "#FFFDF8",
+    },
+    bodyFont: "lato",
+    displayFont: "merriweather",
+  },
+  {
+    id: "slate-coral",
+    name: "Slate & coral",
+    description: "A softer city palette with clear, modern type.",
+    colors: {
+      ...DEFAULT_APPEARANCE.colors,
+      navy: "#33445F",
+      navyDark: "#1A2537",
+      navyMid: "#506783",
+      signal: "#D1533B",
+      signalDark: "#AD3C29",
+      kraft: "#C69B65",
+      ink: "#1D2938",
+      paper: "#F9FBFE",
+    },
+    bodyFont: "inter",
+    displayFont: "montserrat",
+  },
+];
+
+export function applyAppearancePreset(appearance: Appearance, preset: AppearancePreset): Appearance {
+  return {
+    ...appearance,
+    colors: { ...preset.colors },
+    bodyFont: preset.bodyFont,
+    displayFont: preset.displayFont,
+  };
+}
 
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a 6-digit color such as #12305a.");
 const imageId = z.string().regex(/^[A-Za-z0-9_-]{4,40}$/, "Pick an image from the list.");

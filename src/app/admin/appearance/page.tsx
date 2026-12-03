@@ -28,7 +28,7 @@ export default async function AppearancePage() {
     <>
       <PageHeader
         title="Website appearance"
-        description="Change the colors, fonts, headline and tagline, which home-page sections show, and the logo and header picture. Save a draft to preview it. The website changes only when you publish."
+        description="Choose a design, fine-tune your colors and fonts, then preview the homepage. Save a draft first; visitors see changes only after you publish."
       />
       <p className="mb-6 text-sm text-ink-muted">
         {hasDraft && updatedAt

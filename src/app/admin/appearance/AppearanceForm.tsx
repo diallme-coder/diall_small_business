@@ -5,9 +5,12 @@ import { publishAppearance, resetAppearance, saveAppearanceDraft } from "@/app/a
 import { ActionNotice, fieldError } from "@/components/forms/action-runner";
 import { Button, Card, Field, Input, Select } from "@/components/ui";
 import { BrandMark } from "@/components/site/BrandMark";
+import { CounterScene } from "@/components/site/CounterScene";
 import { SITE_VIDEO_ACCEPT, uploadSiteVideo } from "@/lib/site-video-client";
 import type { ActionResult } from "@/lib/action-result";
 import {
+  APPEARANCE_PRESETS,
+  applyAppearancePreset,
   BODY_FONTS,
   COLOR_TOKENS,
   DEFAULT_APPEARANCE,
@@ -79,11 +82,51 @@ export function AppearanceForm({
   const headline = look.heroHeadline || HERO_HEADLINE_DEFAULT;
   const tagline = look.heroTagline || DEFAULT_TAGLINE;
   const shownSections = (Object.keys(SECTION_LABELS) as SectionKey[]).filter((key) => look.sections[key]);
+  const activePresetId = APPEARANCE_PRESETS.find((preset) =>
+    preset.bodyFont === look.bodyFont &&
+    preset.displayFont === look.displayFont &&
+    COLOR_TOKENS.every(({ key }) => preset.colors[key] === look.colors[key]),
+  )?.id;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
-      <div className="space-y-6">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
+      <div className="space-y-5">
         <ActionNotice result={result} />
+
+        <Card className="space-y-4">
+          <div>
+            <h2 className="font-display text-lg font-bold text-navy">Start with a design</h2>
+            <p className="mt-1 text-sm text-ink-muted">Choose a look, then make it yours. Your text, images and section choices stay as they are.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {APPEARANCE_PRESETS.map((preset) => {
+              const selected = preset.id === activePresetId;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setLook((current) => applyAppearancePreset(current, preset))}
+                  className={`group rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal ${
+                    selected ? "border-navy bg-navy-50 shadow-sm ring-2 ring-navy/15" : "border-line bg-white hover:border-line-strong"
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-3">
+                    <span className="font-display font-bold text-navy">{preset.name}</span>
+                    {selected && <span className="rounded-full bg-navy px-2.5 py-1 text-xs font-bold text-white">Selected</span>}
+                  </span>
+                  <span className="mt-2 flex gap-2" aria-hidden="true">
+                    {(["navy", "signal", "kraft"] as const).map((key) => (
+                      <span key={key} className="size-6 rounded-full border border-black/10" style={{ backgroundColor: preset.colors[key] }} />
+                    ))}
+                    <span className="ml-auto self-center text-xs font-semibold text-ink-muted">{preset.displayFont}</span>
+                  </span>
+                  <span className="mt-2 block text-sm leading-snug text-ink-muted">{preset.description}</span>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
 
         <Card className="space-y-5">
           <h2 className="font-display text-lg font-bold text-navy">Colors</h2>
@@ -195,39 +238,57 @@ export function AppearanceForm({
       </div>
 
       <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
-        <h2 className="font-display text-lg font-bold text-navy">Preview</h2>
-        <p className="text-sm text-ink-muted">This shows your draft. The website changes only when you publish.</p>
+        <div>
+          <h2 className="font-display text-lg font-bold text-navy">Live preview</h2>
+          <p className="mt-1 text-sm text-ink-muted">A snapshot of the draft look. Publish when you’re happy with it.</p>
+        </div>
         <div
           style={vars}
-          className={`${fontClasses[look.bodyFont]} ${fontClasses[look.displayFont]} overflow-hidden rounded-2xl border border-line bg-paper font-sans text-ink shadow-sm`}
+          className={`${fontClasses[look.bodyFont]} ${fontClasses[look.displayFont]} overflow-hidden rounded-3xl border border-line bg-paper font-sans text-ink shadow-xl shadow-navy/10`}
         >
-          <div className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
+          <div className="flex min-h-16 items-center gap-2 border-b border-line bg-white px-4 py-3 sm:gap-3 sm:px-5">
             {look.logoImageId ? (
-              <img src={`/api/images/${look.logoImageId}`} alt="" className="size-9 rounded-lg object-contain" />
+              <img src={`/api/images/${look.logoImageId}`} alt="" className="size-10 rounded-xl object-contain" />
             ) : (
-              <BrandMark className="size-9" />
+              <BrandMark className="size-10" />
             )}
-            <span className="font-display text-base font-extrabold text-navy">{businessName}</span>
+            <span className="min-w-0 truncate font-display text-sm font-extrabold text-navy sm:text-base">{businessName}</span>
+            <div className="ml-auto hidden items-center gap-3 text-xs font-semibold text-ink-muted sm:flex">
+              <span>Services</span>
+              <span>Shipping</span>
+              <span>Contact</span>
+            </div>
+            <span aria-hidden="true" className="ml-auto rounded-lg bg-signal-dark px-3 py-2 text-xs font-bold text-white sm:ml-3">Book now</span>
           </div>
-          <div className="bg-navy-dark px-5 py-6 text-white">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-kraft">Bronx, NY</p>
-            <p className="mt-2 font-display text-2xl font-extrabold leading-tight">{headline}</p>
-            <p className="mt-2 text-sm text-[#c9d6ee]">{tagline}</p>
-            <span className="mt-4 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-bold text-white">File Taxes</span>
-            {look.headerImageId && <CroppedPicture id={look.headerImageId} alt="" className="mt-3" />}
+          <div className="grid items-center gap-5 bg-navy-dark px-5 py-6 text-white sm:grid-cols-[1.05fr_0.95fr] sm:gap-4 sm:px-6 sm:py-7">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-signal-light">Bronx, NY <span aria-hidden="true">·</span> Here for your next step</p>
+              <h3 className="mt-3 font-display text-2xl font-extrabold leading-tight tracking-tight text-balance sm:text-[1.75rem]">{headline}</h3>
+              <p className="mt-3 text-sm leading-relaxed text-on-navy">{tagline}</p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <span aria-hidden="true" className="rounded-lg bg-signal-dark px-3 py-2 text-xs font-bold text-white">File Taxes</span>
+                <span aria-hidden="true" className="rounded-lg border border-white/35 px-3 py-2 text-xs font-bold text-white">Explore services</span>
+              </div>
+            </div>
+            <div className="overflow-hidden rounded-2xl border border-white/15 bg-navy-mid shadow-lg">
+              {look.headerImageId ? (
+                <CroppedPicture id={look.headerImageId} alt="" className="rounded-none" />
+              ) : (
+                <CounterScene className="block h-auto w-full" />
+              )}
+            </div>
           </div>
-          <div className="space-y-2 p-5">
-            <p className="font-display text-sm font-bold text-navy">Sections on the home page</p>
+          <div className="border-t border-line bg-white px-5 py-4 sm:px-6">
+            <p className="font-display text-sm font-bold text-navy">Homepage sections</p>
             {shownSections.length === 0 ? (
-              <p className="text-sm text-ink-muted">Only the required sections will show.</p>
+              <p className="mt-2 text-sm text-ink-muted">Only the required sections will show.</p>
             ) : (
-              <ul className="list-disc space-y-1 pl-5 text-sm">
+              <ul className="mt-3 flex flex-wrap gap-2">
                 {shownSections.map((key) => (
-                  <li key={key}>{SECTION_LABELS[key]}</li>
+                  <li key={key} className="rounded-full bg-mist px-3 py-1.5 text-xs font-semibold text-ink-muted">{SECTION_LABELS[key]}</li>
                 ))}
               </ul>
             )}
-            <p className="pt-2 text-sm text-ink-muted">Sample text in the body font. Headings use the heading font.</p>
           </div>
         </div>
       </div>
