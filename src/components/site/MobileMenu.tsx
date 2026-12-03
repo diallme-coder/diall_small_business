@@ -4,25 +4,46 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Icon } from "./Icon";
 
-/** Disclosure pattern: a button toggles a panel. Escape closes it and returns focus to the button. */
+/**
+ * Disclosure pattern: a button toggles the panel under the header. Escape closes it and returns focus to
+ * the button. While it is open, two rules in globals.css keyed on the panel's own `hidden` state lock page
+ * scroll and lift the header above the floating widgets, so no script has to touch <body>.
+ */
 export function MobileMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const [maxHeight, setMaxHeight] = useState<number | null>(null);
   const pathname = usePathname();
   const buttonRef = useRef<HTMLButtonElement>(null);
 
+  // A navigation closes the panel, including one caused by the browser's back or forward button.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
 
+  // The panel hangs under a sticky header that sits lower while the promo and sample banners are on
+  // screen, so its room is whatever the viewport has left below the header. Measuring on open and on
+  // resize keeps it a full sheet to the bottom edge instead of stopping short of it or running past it.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setMaxHeight(null);
+      return;
+    }
+    const measure = () => {
+      const header = buttonRef.current?.closest("header");
+      if (header) setMaxHeight(Math.max(240, Math.ceil(window.innerHeight - header.getBoundingClientRect().bottom)));
+    };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       setOpen(false);
       buttonRef.current?.focus();
     };
+    measure();
+    window.addEventListener("resize", measure);
     document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
+    return () => {
+      window.removeEventListener("resize", measure);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
   }, [open]);
 
   return (
@@ -33,12 +54,21 @@ export function MobileMenu({ children }: { children: ReactNode }) {
         aria-expanded={open}
         aria-controls="mobile-menu"
         onClick={() => setOpen((value) => !value)}
-        className="grid size-11 place-items-center rounded-lg text-navy hover:bg-navy-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal"
+        className="grid size-11 flex-none place-items-center rounded-lg text-navy hover:bg-navy-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
         <Icon name={open ? "close" : "menu"} className="size-6" />
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
       </button>
-      <div id="mobile-menu" hidden={!open} className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-line bg-white px-4 pb-6 pt-2 shadow-xl">
+      {/* A link tap closes the panel, including in-page links like /services#tax where the pathname does not change. */}
+      <div
+        id="mobile-menu"
+        hidden={!open}
+        style={maxHeight ? { maxHeight } : undefined}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
+        }}
+        className="absolute inset-x-0 top-full max-h-[calc(100dvh-11rem)] overflow-y-auto overscroll-contain border-b border-line bg-white px-4 pb-6 pt-2 shadow-xl"
+      >
         {children}
       </div>
     </div>

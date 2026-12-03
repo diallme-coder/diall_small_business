@@ -4,12 +4,15 @@ import { PromoBanner } from "@/components/site/PromoBanner";
 import { SampleNotice } from "@/components/site/SampleNotice";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { SiteHeader } from "@/components/site/SiteHeader";
+import { SiteStructuredData } from "@/components/site/StructuredData";
+import { StickyActionBar } from "@/components/site/StickyActionBar";
 import { ChatWidget } from "@/components/chat/ChatWidget";
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
   const { isSample, services } = await getBusiness();
   return (
-    <div>
+    // The bottom padding keeps the footer's last lines clear of the fixed quick-action bar on phones.
+    <div className="pb-14 lg:pb-0">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 focus:font-semibold focus:text-navy focus:shadow-lg focus-visible:outline-3 focus-visible:outline-signal"
@@ -23,6 +26,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
         {children}
       </main>
       <SiteFooter />
+      <SiteStructuredData />
+      <StickyActionBar />
       {services.liveChat && <ChatWidget />}
     </div>
   );

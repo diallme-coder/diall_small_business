@@ -30,7 +30,15 @@ export default async function ServicesPage() {
   const groups = taxGroups(business.prices, services);
   return (
     <>
-      <PageBanner eyebrow="Services" title="Everything at one counter" description="Taxes, bookkeeping, packages, notary, money transfer and printing, with help in English, Español and Français." />
+      <PageBanner
+        eyebrow="Services"
+        title="Everything at one counter"
+        description="Taxes, bookkeeping, packages, notary, money transfer and printing, with help in English, Español and Français."
+        trail={[
+          { name: "Home", path: "/" },
+          { name: "Services", path: "/services" },
+        ]}
+      />
 
       {groups.length > 0 && (
       <ServiceBlock id="tax" icon="file" title="Tax preparation and bookkeeping">

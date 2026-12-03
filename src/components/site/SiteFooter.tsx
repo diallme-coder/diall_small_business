@@ -7,6 +7,7 @@ import { BrandLogo } from "./BrandLogo";
 import { BusinessHours } from "./BusinessHours";
 import { Container } from "./Container";
 import { contactLinks } from "./contact-links";
+import { Icon } from "./Icon";
 import { FOOTER_LINKS, visibleLinks } from "./nav-items";
 
 const linkClass = "inline-flex min-h-11 items-center text-on-navy underline-offset-4 hover:text-white hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-signal-light";
@@ -84,6 +85,16 @@ export async function SiteFooter() {
             </p>
           </address>
           <p className="mt-3 text-sm text-on-navy">Languages: {BUSINESS.languages.join(" · ")}</p>
+          {/* A trust signal a tax client looks for, in the same words as the documents disclaimer. */}
+          <p className="mt-4 flex items-start gap-2 text-sm text-on-navy">
+            <Icon name="shield" className="mt-0.5 size-5 flex-none text-signal-light" />
+            <span>
+              Your documents and tax returns stay private: encrypted in transit and at rest, in a private store.{" "}
+              <Link href="/privacy" className="underline underline-offset-4 hover:text-white">
+                How we protect them
+              </Link>
+            </span>
+          </p>
         </div>
         <LinkColumn title="Services" links={visibleLinks(FOOTER_LINKS.services, business.services)} />
         <LinkColumn title="Company" links={FOOTER_LINKS.company} />
@@ -99,9 +110,14 @@ export async function SiteFooter() {
       <div className="border-t border-white/15">
         <Container className="space-y-5 py-8">
           <Disclaimers isSample={business.isSample} services={business.services} />
-          <p className="text-sm text-on-navy">
-            &copy; {new Date().getFullYear()} {business.legalName}. All rights reserved.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-on-navy">
+            <p>
+              &copy; {new Date().getFullYear()} {business.legalName}. All rights reserved.
+            </p>
+            <a href="#main" className={linkClass}>
+              Back to top
+            </a>
+          </div>
         </Container>
       </div>
     </footer>

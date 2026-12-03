@@ -50,6 +50,17 @@ html {
   }
 }
 
+/* While the phone menu sheet is open the page behind it must not scroll, and the header it hangs from has
+   to paint above the floating widgets (quick actions at z-30, chat at z-40). Both follow the panel's own
+   hidden state, so no script has to touch <body>. */
+body:has(#mobile-menu:not([hidden])) {
+  overflow: hidden;
+}
+
+header:has(#mobile-menu:not([hidden])) {
+  z-index: 60;
+}
+
 /* Airmail-style edge: the brand's parcel-border device, used under the hero and above the footer. */
 .airmail-edge {
   height: 10px;

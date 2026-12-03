@@ -49,14 +49,30 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // The storefront needs none of these device APIs; withholding them limits what an injected script could ask for.
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+  // Clerk's sign-in popups and our own images are same-origin only; nothing here is meant to be embedded elsewhere.
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
+
+// Belt and braces for the signed-in areas: the pages also set robots metadata, but JSON, PDF and
+// image responses from these paths have no <head> for a crawler to read.
+const noIndexHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }];
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      { source: "/admin/:path*", headers: noIndexHeaders },
+      { source: "/dashboard/:path*", headers: noIndexHeaders },
+      { source: "/staff-mfa", headers: noIndexHeaders },
+      { source: "/api/:path*", headers: noIndexHeaders },
+    ];
   },
 };
 

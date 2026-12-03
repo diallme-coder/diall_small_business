@@ -125,11 +125,14 @@ export function ChatWidget() {
   const unread = ready && !open ? ready.unread : 0;
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 flex flex-col items-end gap-3 print:hidden">
+    // On phones the button sits above the quick-action bar, which is fixed to the bottom edge.
+    <div className="fixed bottom-20 right-4 z-40 flex flex-col items-end gap-3 print:hidden lg:bottom-4">
       {open && (
         <section
           aria-label="Chat with us"
-          className="flex h-[min(34rem,calc(100dvh-6rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-mist shadow-2xl"
+          // The panel is stacked above the button, which on phones sits above the quick-action bar: 80px of
+          // offset + 12px gap + a 48px button + 20px of breathing room. Anything taller runs off the top.
+          className="flex h-[min(34rem,calc(100dvh-10rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-mist shadow-2xl lg:h-[min(34rem,calc(100dvh-6rem))]"
         >
           <header className="flex items-start justify-between gap-3 bg-navy px-4 py-3 text-white">
             <div>

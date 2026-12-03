@@ -4,6 +4,7 @@ import { Container } from "@/components/site/Container";
 import { FaqHashOpener } from "@/components/site/FaqHashOpener";
 import { FaqList } from "@/components/site/FaqList";
 import { FAQ_TOPICS, faqItems } from "@/components/site/faq-data";
+import { FaqStructuredData } from "@/components/site/StructuredData";
 import { getBusiness } from "@/lib/business-settings";
 import { PageBanner } from "@/components/site/PageBanner";
 
@@ -13,7 +14,16 @@ export default async function FaqPage() {
   const items = faqItems(await getBusiness());
   return (
     <>
-      <PageBanner eyebrow="FAQ" title="Frequently asked questions" description="Straight answers about taxes, shipping, payments and our office." />
+      <FaqStructuredData />
+      <PageBanner
+        eyebrow="FAQ"
+        title="Frequently asked questions"
+        description="Straight answers about taxes, shipping, payments and our office."
+        trail={[
+          { name: "Home", path: "/" },
+          { name: "FAQ", path: "/faq" },
+        ]}
+      />
       <Container className="max-w-4xl space-y-12 py-14 sm:py-20">
         <FaqHashOpener />
         {FAQ_TOPICS.filter((topic) => items.some((item) => item.topic === topic.id)).map((topic) => (
