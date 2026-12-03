@@ -12,7 +12,7 @@ export const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "User", STAFF: "Staf
 export const ROLE_DESCRIPTION: Record<Role, string> = {
   CUSTOMER: "Their own account; browses and selects library images.",
   STAFF: "Everything a user can do, plus the staff area: customers, appointments, shipping, billing, inbox, Workplace forms, threat-intel lookups.",
-  ADMIN: "Everything staff can do, plus the image library, business settings, user roles, the activity history and threat-intel lookups.",
+  ADMIN: "Everything staff can do, plus the image library, business settings, user roles, the activity history, site analytics and threat-intel lookups.",
 };
 
 export const ROLES: ReadonlyArray<Role> = ["CUSTOMER", "STAFF", "ADMIN"];
@@ -25,6 +25,7 @@ const PERMISSIONS = {
   "settings.manage": ["ADMIN"],
   "users.manageRoles": ["ADMIN"],
   "activity.view": ["ADMIN"],
+  "analytics.view": ["ADMIN"],
   "workplace.use": ["STAFF", "ADMIN"],
   "workplace.templates": ["ADMIN"],
   "security.lookup": ["STAFF", "ADMIN"],

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ButtonLink, Button, Card, Field, Input, Notice, Select } from "@/components/ui";
+import { trackEvent } from "@/lib/analytics-client";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatCents, parseDollarsToCents } from "@/lib/money";
 import {
@@ -62,6 +63,7 @@ export function RefundEstimator() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const result = compute(new FormData(event.currentTarget));
+    if (result.ok) trackEvent("refund.calculated");
     setErrors(result.ok ? {} : result.errors);
     setEstimate(result.ok ? result.estimate : null);
   }

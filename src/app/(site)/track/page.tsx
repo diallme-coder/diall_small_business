@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { ShipmentProgress, ShipmentTimeline } from "@/components/shipping/ShipmentTimeline";
 import { TrackingForm } from "@/components/shipping/TrackingForm";
 import { Badge, Card, Notice } from "@/components/ui";
+import { trackingRefused } from "@/lib/analytics";
+import { recordAnalytics } from "@/lib/analytics-store";
 import { getBusiness } from "@/lib/business-settings";
 import { db } from "@/lib/db";
 import { DISCLAIMERS } from "@/lib/disclaimers";
@@ -36,6 +39,9 @@ async function lookUp(raw: string | undefined): Promise<Lookup> {
   if (!raw?.trim()) return { kind: "none" };
   if (!isTrackingNumber(raw)) return { kind: "error", message: "Tracking numbers start with DN followed by 8 letters and numbers, for example DN7K4M9QX2." };
   if (await recordHitAndCheckLimit("track", 30)) return { kind: "error", message: RATE_LIMIT_MESSAGE };
+  // Counted as a total, never with the number typed. A browser that opted out is not counted.
+  const requestHeaders = await headers();
+  if (!trackingRefused(requestHeaders.get("dnt"), requestHeaders.get("sec-gpc"))) await recordAnalytics("tracking.lookup");
   const shipment = await findShipment(normalizeTrackingNumber(raw));
   return shipment ? { kind: "found", shipment } : { kind: "error", message: "We could not find a package with that number. Check the number on your receipt, or call us." };
 }

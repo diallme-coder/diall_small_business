@@ -7,6 +7,8 @@ import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteStructuredData } from "@/components/site/StructuredData";
 import { StickyActionBar } from "@/components/site/StickyActionBar";
 import { ChatWidget } from "@/components/chat/ChatWidget";
+import { CtaTracking } from "@/components/analytics/CtaTracking";
+import { SiteAnalytics } from "@/components/analytics/SiteAnalytics";
 
 export default async function SiteLayout({ children }: { children: ReactNode }) {
   const { isSample, services } = await getBusiness();
@@ -29,6 +31,8 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       <SiteStructuredData />
       <StickyActionBar />
       {services.liveChat && <ChatWidget />}
+      <SiteAnalytics />
+      <CtaTracking />
     </div>
   );
 }

@@ -40,8 +40,8 @@ Next.js 15 (App Router, `src/`), React 19, TypeScript (strict), Tailwind CSS v4,
 ## Route map
 Public: `/` home · `/services` · `/pricing` · `/book` · `/refund-estimator` · `/track` · `/quote` · `/contact` · `/faq` · `/privacy` · `/terms` · `/sign-in` · `/sign-up`
 Customer (`/dashboard`): overview · `appointments` · `documents` · `invoices` (pay, receipts) · `shipments`
-Admin (`/admin`, STAFF/ADMIN): reports · `customers` (add/edit/delete) · `appointments` · `tax-clients` (document status, return status) · `shipping` (create, track, labels) · `billing` (invoice & receipt generator, PDF/print) · `inbox` (quotes, messages, newsletter)
-API: `POST /api/documents/upload-url` · `POST /api/documents/[id]/confirm` · `GET /api/documents/[id]/download` · `POST /api/checkout` · `POST /api/stripe/webhook` · `GET /api/receipts/[id]` (PDF) · `GET /api/labels/[id]` (PDF)
+Admin (`/admin`, STAFF/ADMIN): reports · `customers` (add/edit/delete) · `appointments` · `tax-clients` (document status, return status) · `shipping` (create, track, labels) · `billing` (invoice & receipt generator, PDF/print) · `inbox` (quotes, messages, newsletter) · `analytics` (site totals, ADMIN)
+API: `POST /api/documents/upload-url` · `POST /api/documents/[id]/confirm` · `GET /api/documents/[id]/download` · `POST /api/checkout` · `POST /api/stripe/webhook` · `GET /api/receipts/[id]` (PDF) · `GET /api/labels/[id]` (PDF) · `POST /api/analytics` (one counted page or step) · `GET /api/cron/{sessions,appointments}` (CRON_SECRET)
 
 
 ## Shared modules
@@ -66,6 +66,9 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/http.ts` | `jsonResponse`, `jsonError` for route handlers (always `no-store`) | no |
 | `src/lib/pdf/text.ts` | `toWinAnsi`, `wrapText` for pdf-lib | yes |
 | `src/lib/rate-limit.ts` | `recordHitAndCheckLimit`, `clientIp` | no |
+| `src/lib/analytics.ts` | Counted pages, funnel steps and button taps, `pageviewName`, `isTrackedName`, `trackingRefused`, `summarizeCounters` | yes |
+| `src/lib/analytics-store.ts` | `recordAnalytics` (one daily counter; never throws) | no |
+| `src/lib/analytics-client.ts` | `trackPageview`, `trackEvent` (beacon to `/api/analytics`) | yes (browser) |
 | `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `openObject` (download stream), `deleteObject` | no |
 
 ## Security notes

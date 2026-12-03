@@ -8,6 +8,7 @@ import { Honeypot } from "@/components/forms/Honeypot";
 import { ActionNotice, fieldError, objectFromForm, useActionRunner } from "@/components/forms/action-runner";
 import type { ShippingRates } from "@/lib/business-profile";
 import { DISCLAIMERS } from "@/lib/disclaimers";
+import { trackEvent } from "@/lib/analytics-client";
 import { formatCents } from "@/lib/money";
 import { DIRECTION_LABEL, DIRECTIONS, MAX_WEIGHT_LB, rateSummary, shippingPriceCents } from "@/lib/niger-shipping";
 
@@ -31,6 +32,7 @@ export function QuoteCalculator({ rates, offices }: Props) {
 
   function onRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    trackEvent("quote.requested");
     const form = event.currentTarget;
     run({ ...objectFromForm(form), direction, weightLb }, () => form.reset());
   }
@@ -64,7 +66,17 @@ export function QuoteCalculator({ rates, offices }: Props) {
         </fieldset>
         <div className="max-w-xs">
           <Field id={`${id}-weight`} label="Weight (lb)" hint={`Up to ${MAX_WEIGHT_LB} lb per package.`} required error={fieldError(result, "weightLb")}>
-            <Input id={`${id}-weight`} value={weightLb} onChange={(e) => setWeightLb(e.target.value)} inputMode="decimal" placeholder="e.g. 12" />
+            <Input
+              id={`${id}-weight`}
+              value={weightLb}
+              onChange={(e) => setWeightLb(e.target.value)}
+              // Counted once the visitor leaves the field with a real price on screen, not on every keystroke.
+              onBlur={() => {
+                if (price !== null) trackEvent("quote.calculated");
+              }}
+              inputMode="decimal"
+              placeholder="e.g. 12"
+            />
           </Field>
         </div>
       </Card>

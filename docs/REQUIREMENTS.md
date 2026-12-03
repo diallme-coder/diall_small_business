@@ -39,6 +39,12 @@ Audience: a Bronx, New York tax preparation and shipping storefront. Multilingua
 ### Tax appointment booking
 - Services: Tax Consultation, Tax Filing, Business Tax Services
 - Fields: Name, Phone, Email, Appointment Date, Preferred Time
+- Every booking emails the customer a confirmation (service, New York time, office address, what to bring, phone to call); a 24-hour reminder goes out about a day before. A failed email never loses the booking. The hourly cron `/api/cron/appointments` marks each reminder so it is sent once and retries a failed one on its next run. Needs `RESEND_API_KEY`, `EMAIL_FROM` and `CRON_SECRET`.
+
+### Site analytics (added 2026-12-03)
+- The site counts its own page views and the steps inside the booking, shipping quote, package tracking and refund estimator funnels, as one row per day and name in `AnalyticsCounter`. No cookies, visitor identifiers, IP addresses or form values are stored, and a browser sending Do Not Track or Global Privacy Control is not counted at all. `/privacy` explains this.
+- Counted pages, funnel steps and button taps are the lists in `src/lib/analytics.ts`; a request for any other name is refused, and admin, dashboard, sign-in and API pages are never counted. Header and quick-action buttons carry `data-track`, read by `CtaTracking`.
+- Admin → Site analytics (ADMIN) shows the last 30 days: views per page, every funnel step, the last 14 days side by side, and step-to-step conversion for booking, shipping quotes, package tracking and refund estimates, so staff can see where people drop off. The rates compare the daily totals, so no extra data is collected for them.
 
 ### Document upload portal
 - Upload W-2, 1099, Driver License, Passport, Tax Documents, Business Documents

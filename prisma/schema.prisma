@@ -152,6 +152,20 @@ model Appointment {
   @@index([customerId, startsAt])
 }
 
+// ─── Site analytics ────────────────────────────────────────────────────────
+
+// Page views and funnel steps as daily totals. No visitor id, IP address, user agent or form value is
+// stored: one row per day and name ("page.pricing", "booking.submitted"). See src/lib/analytics.ts.
+model AnalyticsCounter {
+  day       String   @db.VarChar(10)
+  name      String   @db.VarChar(60)
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@id([day, name])
+  @@index([name, day])
+}
+
 // ─── Tax documents and returns ─────────────────────────────────────────────
 
 enum DocumentCategory {

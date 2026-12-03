@@ -22,6 +22,7 @@ export default async function PrivacyPage() {
           <li>We do not sell your personal information, and we do not share it with other companies for their own marketing.</li>
           <li>Tax return information is used only to prepare and file your return unless you give us signed consent.</li>
           <li>Documents you upload are stored privately and encrypted, and every staff download is logged.</li>
+          <li>We count visits, the steps people take on our forms and taps on our call and book buttons, in totals, with no cookies and no way to identify you.</li>
         </ul>
       </LegalSection>
 
@@ -62,6 +63,27 @@ export default async function PrivacyPage() {
           <li>To send our newsletter, only if you signed up for it.</li>
         </ul>
         <p>{DISCLAIMERS.taxInfoUse}</p>
+      </LegalSection>
+
+      <LegalSection title="How we count visits">
+        <p>
+          We count visits to our busiest pages, the steps people take on the booking, shipping quote, package tracking and refund estimator
+          pages, and taps on the call and book buttons in our header and phone quick-action bar, so we can tell which parts of the site help and
+          which need work.
+        </p>
+        <ul>
+          <li>
+            The counts are totals stored in our own database: views of a page per day, and how many times a step was completed or a button was tapped. We do not store
+            your IP address, a cookie, a device or account identifier with them, and we cannot single out one visitor.
+          </li>
+          <li>We never record what you type: no name, email, phone, tracking number, income, refund or other tax figure.</li>
+          <li>
+            The counting code is part of this website. No advertising or analytics company receives this data, and there are no analytics cookies
+            to accept or turn off.
+          </li>
+          <li>If your browser sends Do Not Track or Global Privacy Control, we do not count your visit at all.</li>
+          <li>These counts are not part of your client file and are not used to make decisions about you.</li>
+        </ul>
       </LegalSection>
 
       <LegalSection title="Who we share it with">
@@ -112,7 +134,7 @@ export default async function PrivacyPage() {
 
       <LegalSection title="Cookies and other sites">
         <p>
-          We use only the cookies needed to keep you signed in and secure. We do not use advertising cookies. The map on our contact page loads from Google, and pages we link to (such as Stripe&rsquo;s payment page) have their own privacy policies.
+          We use only the cookies needed to keep you signed in and secure. We do not use advertising or analytics cookies. The map on our contact page loads from Google, and pages we link to (such as Stripe&rsquo;s payment page) have their own privacy policies.
         </p>
       </LegalSection>
 

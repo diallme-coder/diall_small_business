@@ -59,6 +59,12 @@ export function zonedTimeToUtc(dateISO: string, time: string, timeZone: string =
   return new Date(wallAsUtc - zoneOffsetMinutes(firstGuess, timeZone) * MS_PER_MINUTE);
 }
 
+/** Minutes after midnight on the business wall clock at this instant (so 3:30 AM reads 210, not the UTC time). */
+export function businessMinutesOfDay(instant: Date, timeZone: string = BUSINESS_TZ): number {
+  const p = zonedParts(instant, timeZone) as Record<"hour" | "minute", number>;
+  return p.hour * 60 + p.minute;
+}
+
 // ─── Today, year, ranges ───────────────────────────────────────────────────
 
 /** Today's calendar date on the business's wall clock. */
@@ -105,6 +111,8 @@ const monthFormat = new Intl.DateTimeFormat("en-US", { timeZone: BUSINESS_TZ, mo
 
 /** "Nov 27, 2026" */
 export const formatBusinessDate = (d: Date): string => dateFormat.format(d);
+/** "Nov 27, 2026" for a calendar date ("YYYY-MM-DD") on the business wall clock. */
+export const formatBusinessDateISO = (dateISO: string): string => dateFormat.format(zonedTimeToUtc(dateISO, "12:00"));
 /** "Nov 27, 2026, 3:30 PM" */
 export const formatBusinessDateTime = (d: Date): string => dateTimeFormat.format(d);
 /** "3:30 PM" */
