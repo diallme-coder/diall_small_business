@@ -75,7 +75,7 @@ Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migra
 ## 5. Things to finish before launch
 - **Admin → Business settings** (admins only):
   - real name, address, phone, WhatsApp, email, hours and prices
-  - Google review link and promotions
+  - Google review link and promotions, each with the first and last day it should show (a promotion with no dates shows until it is removed)
   - untick "Show the sample information notice"
 - `src/lib/business.ts` keeps the fixed facts (compliance switches, languages, booking rules); change those in code with counsel.
 - `src/lib/disclaimers.ts` and `docs/compliance-notes.md`: have counsel review the wording.

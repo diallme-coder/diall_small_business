@@ -5,6 +5,7 @@ import { saveBusinessSettings } from "@/app/actions/business-settings";
 import { Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { ActionNotice, fieldError, useActionRunner } from "@/components/forms/action-runner";
 import {
+  MAX_CLOSED_DATES,
   MAX_PROMOTIONS,
   PRICE_FIELDS,
   PRICE_GROUP_TITLES,
@@ -53,7 +54,8 @@ function toSubmission(state: FormState) {
     usToNiger: { perLb: num(r["usToNiger.perLb"]), minimum: num(r["usToNiger.minimum"]) },
     nigerToUs: { perLb: num(r["nigerToUs.perLb"]), minimum: num(r["nigerToUs.minimum"]) },
   };
-  return { ...state, prices, shippingRates };
+  // An empty row is a day the admin started to add and abandoned, not an error to show on save.
+  return { ...state, prices, shippingRates, closedDates: state.closedDates.filter((d) => d.trim() !== "") };
 }
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
@@ -83,6 +85,8 @@ export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: 
     setState((s) => ({ ...s, weeklyHours: s.weeklyHours.map((d, i) => (i === weekday ? { ...d, ...patch } : d)) }));
   const setOffice = (key: keyof FormState["nigerOffice"], value: string) => setState((s) => ({ ...s, nigerOffice: { ...s.nigerOffice, [key]: value } }));
   const setService = (key: (typeof SERVICE_KEYS)[number], on: boolean) => setState((s) => ({ ...s, services: { ...s.services, [key]: on } }));
+  const setClosedDate = (index: number, value: string) =>
+    setState((s) => ({ ...s, closedDates: s.closedDates.map((d, i) => (i === index ? value : d)) }));
   const setPromotion = (index: number, patch: Partial<Promotion>) =>
     setState((s) => ({ ...s, promotions: s.promotions.map((p, i) => (i === index ? { ...p, ...patch } : p)) }));
 
@@ -184,6 +188,32 @@ export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: 
         </div>
       </Section>
 
+      <Section title="Closed days" description="Holidays and other days the whole office is closed. Online booking offers no times on these dates, even when the day is normally open.">
+        <ul className="space-y-3">
+          {state.closedDates.map((date, index) => (
+            <li key={index} className="flex flex-wrap items-end gap-3">
+              <Field id={`closedDates.${index}`} label={`Closed day ${index + 1}`} error={errorOf(`closedDates.${index}`)}>
+                <Input
+                  id={`closedDates.${index}`}
+                  type="date"
+                  value={date}
+                  onChange={(e) => setClosedDate(index, e.target.value)}
+                  {...invalid(`closedDates.${index}`)}
+                />
+              </Field>
+              <Button type="button" variant="ghost" size="sm" onClick={() => set("closedDates", state.closedDates.filter((_, i) => i !== index))}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {state.closedDates.length < MAX_CLOSED_DATES && (
+          <Button type="button" variant="secondary" onClick={() => set("closedDates", [...state.closedDates, ""])}>
+            Add a closed day
+          </Button>
+        )}
+      </Section>
+
       <Section title="Prices" description="“Starting at” prices in whole dollars. Enter 0 to show “No extra fee”.">
         <div className="grid gap-6 sm:grid-cols-2">
           {(Object.keys(PRICE_GROUP_TITLES) as PriceGroup[]).map((group) => (
@@ -259,7 +289,10 @@ export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: 
         </label>
       </Section>
 
-      <Section title="Promotions" description={`Shown in the banner at the top of every page and on the home page. Up to ${MAX_PROMOTIONS}; remove them all to hide both.`}>
+      <Section
+        title="Promotions"
+        description={`Shown in the banner at the top of every page and on the home page, but only between their own start and end dates, so a seasonal offer stops advertising itself. Up to ${MAX_PROMOTIONS}; remove them all to hide both.`}
+      >
         <ol className="space-y-4">
           {state.promotions.map((promo, index) => (
             <li key={index} className="space-y-3 rounded-xl border border-line p-4">
@@ -273,11 +306,41 @@ export function BusinessSettingsForm({ initial, emailServiceReady }: { initial: 
               <Field id={`promotions.${index}.text`} label="Details" required error={errorOf(`promotions.${index}.text`)}>
                 <Textarea id={`promotions.${index}.text`} rows={2} maxLength={200} value={promo.text} onChange={(e) => setPromotion(index, { text: e.target.value })} {...invalid(`promotions.${index}.text`)} />
               </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  id={`promotions.${index}.startsOn`}
+                  label="First day it shows"
+                  error={errorOf(`promotions.${index}.startsOn`)}
+                  hint="Leave empty to start showing it right away."
+                >
+                  <Input
+                    id={`promotions.${index}.startsOn`}
+                    type="date"
+                    value={promo.startsOn}
+                    onChange={(e) => setPromotion(index, { startsOn: e.target.value })}
+                    {...invalid(`promotions.${index}.startsOn`)}
+                  />
+                </Field>
+                <Field
+                  id={`promotions.${index}.endsOn`}
+                  label="Last day it shows"
+                  error={errorOf(`promotions.${index}.endsOn`)}
+                  hint="It disappears by itself after this day. Leave empty to keep it until you remove it."
+                >
+                  <Input
+                    id={`promotions.${index}.endsOn`}
+                    type="date"
+                    value={promo.endsOn}
+                    onChange={(e) => setPromotion(index, { endsOn: e.target.value })}
+                    {...invalid(`promotions.${index}.endsOn`)}
+                  />
+                </Field>
+              </div>
             </li>
           ))}
         </ol>
         {state.promotions.length < MAX_PROMOTIONS && (
-          <Button type="button" variant="secondary" onClick={() => set("promotions", [...state.promotions, { title: "", text: "" }])}>
+                      <Button type="button" variant="secondary" onClick={() => set("promotions", [...state.promotions, { title: "", text: "", startsOn: "", endsOn: "" }])}>
             Add a promotion
           </Button>
         )}

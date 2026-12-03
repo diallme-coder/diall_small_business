@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidDateISO } from "./business-time";
 
 // The business details staff edit in Admin → Business settings. Pure and client-safe: the admin form,
 // the server loader (business-settings.ts) and tests share these rules. Fixed facts (compliance
@@ -60,6 +61,7 @@ export const PRICE_GROUP_TITLES = {
 } as const;
 
 export const MAX_PROMOTIONS = 5;
+export const MAX_CLOSED_DATES = 60;
 
 const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -122,6 +124,25 @@ const shippingRate = z.object({ perLb: rate("the price per pound"), minimum: rat
 
 const price = z.number({ error: "Enter a price in whole dollars." }).int("Use whole dollars.").min(0, "Use 0 or more.").max(100_000, "That price looks too high.");
 
+/** A date the admin may leave empty, meaning that side of the range is open. */
+const optionalDate = z.union([z.literal(""), z.string().refine(isValidDateISO, "Choose a valid date.")]);
+
+/**
+ * A promotion shows only between its start and end dates (both included), so a seasonal offer stops
+ * advertising itself. An empty end date keeps it showing until staff remove it or set one.
+ */
+const promotion = z
+  .object({
+    title: text("a promotion title", 60),
+    text: text("the promotion text", 200),
+    startsOn: optionalDate.default(""),
+    endsOn: optionalDate.default(""),
+  })
+  .refine((p) => p.startsOn === "" || p.endsOn === "" || p.startsOn <= p.endsOn, {
+    message: "The end date must be on or after the start date.",
+    path: ["endsOn"],
+  });
+
 export const profileSchema = z.object({
   name: text("the business name", 80),
   legalName: text("the legal business name", 120),
@@ -137,15 +158,18 @@ export const profileSchema = z.object({
   googleReviewsUrl: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "Use a full https:// link, or leave it empty." }).max(300)]),
   /** Indexed by weekday: 0 = Sunday … 6 = Saturday. */
   weeklyHours: z.array(dayHours).length(7),
+  /** Holidays and other days the whole office is closed ("YYYY-MM-DD"): online booking skips them. */
+  closedDates: z
+    .array(z.string().refine(isValidDateISO, "Choose a valid date."))
+    .max(MAX_CLOSED_DATES, `Keep at most ${MAX_CLOSED_DATES} closed days.`)
+    .transform((dates) => [...new Set(dates)].sort()),
   prices: z.object({
     individual: z.object({ w2: price, form1099: price, refundAssistance: price, efile: price }),
     business: z.object({ llc: price, soleProprietor: price, corporate: price }),
     itin: z.object({ application: price, renewal: price }),
     bookkeeping: z.object({ monthly: price, reports: price }),
   }),
-  promotions: z
-    .array(z.object({ title: text("a promotion title", 60), text: text("the promotion text", 200) }))
-    .max(MAX_PROMOTIONS, `Show at most ${MAX_PROMOTIONS} promotions.`),
+  promotions: z.array(promotion).max(MAX_PROMOTIONS, `Show at most ${MAX_PROMOTIONS} promotions.`),
   /** The Niamey office: packages to Niger are picked up here; packages to the US are dropped off here. */
   nigerOffice: z.object({
     line1: text("the Niamey office address", 120),
@@ -176,6 +200,17 @@ export const profileSchema = z.object({
 export type BusinessProfile = z.output<typeof profileSchema>;
 export type BusinessPrices = BusinessProfile["prices"];
 export type ShippingRates = BusinessProfile["shippingRates"];
+export type Promotion = BusinessProfile["promotions"][number];
+
+/** True when the promotion runs on that business date. An empty start or end leaves that side open. */
+export function isPromotionActive(promotion: Promotion, dateISO: string): boolean {
+  return (promotion.startsOn === "" || dateISO >= promotion.startsOn) && (promotion.endsOn === "" || dateISO <= promotion.endsOn);
+}
+
+/** The promotions to show on that business date, in saved order. */
+export function activePromotions(promotions: readonly Promotion[], dateISO: string): Promotion[] {
+  return promotions.filter((promotion) => isPromotionActive(promotion, dateISO));
+}
 
 const open = (o: string, c: string) => ({ closed: false, open: o, close: c });
 const closed = { closed: true, open: "09:00", close: "17:00" };
@@ -190,6 +225,7 @@ export const DEFAULT_PROFILE: BusinessProfile = {
   address: { line1: "1234 Grand Concourse", city: "Bronx", state: "NY", zip: "10451" },
   googleReviewsUrl: "",
   weeklyHours: [closed, open("09:00", "19:00"), open("09:00", "19:00"), open("09:00", "19:00"), open("09:00", "19:00"), open("09:00", "19:00"), open("09:00", "19:00")],
+  closedDates: [],
   prices: {
     individual: { w2: 95, form1099: 125, refundAssistance: 0, efile: 25 },
     business: { llc: 350, soleProprietor: 225, corporate: 495 },
@@ -197,9 +233,9 @@ export const DEFAULT_PROFILE: BusinessProfile = {
     bookkeeping: { monthly: 150, reports: 75 },
   },
   promotions: [
-    { title: "Early Tax Filing Discount", text: "File before February 15 and save $20 on your individual return." },
-    { title: "Free Shipping Supplies", text: "Free tape and bubble wrap with every packed shipment." },
-    { title: "Business Tax Packages", text: "Bookkeeping plus your business return in one yearly price." },
+    { title: "Early Tax Filing Discount", text: "File before February 15 and save $20 on your individual return.", startsOn: "", endsOn: "" },
+    { title: "Free Shipping Supplies", text: "Free tape and bubble wrap with every packed shipment.", startsOn: "", endsOn: "" },
+    { title: "Business Tax Packages", text: "Bookkeeping plus your business return in one yearly price.", startsOn: "", endsOn: "" },
   ],
   nigerOffice: { line1: "Quartier Plateau, Rue de la Sample", city: "Niamey", phone: "+227 20 00 00 00" },
   shippingRates: { usToNiger: { perLb: 8, minimum: 40 }, nigerToUs: { perLb: 10, minimum: 50 } },
