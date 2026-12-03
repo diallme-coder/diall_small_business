@@ -23,7 +23,8 @@
   --color-on-navy: #c9d6ee;
 }
 
-/* Fonts: the root layout loads every choice; --font-body and --font-heading pick one (the saved look sets them too). */
+/* Fonts: the root layout applies the classes of the saved look's body and heading families, and these two
+   variables point at them. The values below are the defaults, used only when no saved look is rendered. */
 @theme inline {
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-heading), "Arial Black", ui-sans-serif, system-ui, sans-serif;
@@ -52,7 +53,11 @@ html {
 
 /* While the phone menu sheet is open the page behind it must not scroll, and the header it hangs from has
    to paint above the floating widgets (quick actions at z-30, chat at z-40). Both follow the panel's own
-   hidden state, so no script has to touch <body>. */
+   hidden state, so no script has to touch <body>.
+
+   :has() is Baseline (Chrome 105+, Safari 15.4+, Firefox 121+). Only these two rules are lost on older
+   engines: the sheet still opens, closes and scrolls; the page behind it scrolls too, and the chat bubble
+   can paint over the sheet's lower edge. Keep the effects cosmetic so that degradation stays acceptable. */
 body:has(#mobile-menu:not([hidden])) {
   overflow: hidden;
 }

@@ -60,6 +60,8 @@ export function MobileMenu({ children }: { children: ReactNode }) {
         <span className="sr-only">{open ? "Close menu" : "Open menu"}</span>
       </button>
       {/* A link tap closes the panel, including in-page links like /services#tax where the pathname does not change. */}
+      {/* The max-h class caps the first paint; the measured style replaces it with the real room under a header
+          that moves when the promo and sample banners are on screen. */}
       <div
         id="mobile-menu"
         hidden={!open}

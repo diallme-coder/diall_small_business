@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 import { BUSINESS } from "@/lib/business";
@@ -66,7 +67,17 @@ export async function Hero() {
           <div className="relative overflow-hidden rounded-3xl shadow-2xl ring-1 ring-white/15">
             {look.headerImageId ? (
               // The chosen header picture; the business name is the alt text, since the picture is a photo of the office or the team.
-              <img src="/api/appearance/image/header" alt={business.name} className="block h-auto w-full object-cover" />
+              // A fixed 4:3 frame keeps the page from jumping while the photo loads, and next/image serves it at the width it is drawn.
+              <div className="relative aspect-[4/3]">
+                <Image
+                  src="/api/appearance/image/header"
+                  alt={business.name}
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 45vw, (min-width: 640px) 88vw, 92vw"
+                  className="object-cover"
+                />
+              </div>
             ) : (
               <CounterScene className="block h-auto w-full" />
             )}

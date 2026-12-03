@@ -36,6 +36,7 @@ export async function SiteHeader() {
               so the spoken name stays the single "Call …" label at every width. */}
           <a
             href={`tel:${business.phoneE164}`}
+            data-track="cta.call"
             className={`hidden size-11 flex-none items-center justify-center gap-2 rounded-lg px-2 font-semibold text-navy hover:bg-navy-50 lg:inline-flex xl:w-auto xl:justify-start xl:border-l xl:border-line xl:pl-4 ${focusRing}`}
           >
             <Icon name="phone" />
@@ -47,15 +48,21 @@ export async function SiteHeader() {
           <div className="hidden items-center gap-1 lg:flex">
             <AuthLinks />
           </div>
-          <ButtonLink href="/book" size="md" className="max-sm:hidden">
+          <ButtonLink href="/book" size="md" className="max-sm:hidden" data-track="cta.book">
             Book now
           </ButtonLink>
           <MobileMenu>
+            {/* On a phone there is no hover, so the header's two-line clamp cannot reveal a long saved
+                name. The top of the sheet shows it whole, wrapping (and breaking a single very long word)
+                instead of truncating; the sheet scrolls if the name plus the links run past its height. */}
+            <p className="mb-1 break-words border-b border-line px-1 pb-3 pt-1 font-display text-base font-extrabold leading-snug text-navy">
+              {business.name}
+            </p>
             <nav aria-label="Mobile">
               <NavLinks orientation="column" items={navItems} />
             </nav>
             <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-              <ButtonLink href="/book" size="lg" className="flex-1">
+              <ButtonLink href="/book" size="lg" className="flex-1" data-track="cta.book">
                 Book now
               </ButtonLink>
               <Show when="signed-out">

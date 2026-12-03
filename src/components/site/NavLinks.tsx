@@ -17,6 +17,11 @@ function matches(pathname: string, href: string): boolean {
   return pathname === path || (path !== "/" && pathname.startsWith(`${path}/`));
 }
 
+/** Menu children: a "#section" link points into its parent's page, so only page links can be the current one. */
+function childIsCurrent(pathname: string, href: string): boolean {
+  return !href.includes("#") && matches(pathname, href);
+}
+
 function closeMenus(list: HTMLUListElement | null) {
   list?.querySelectorAll("details[open]").forEach((menu) => menu.removeAttribute("open"));
 }
@@ -56,17 +61,20 @@ export function NavLinks({ orientation, items }: { orientation: "row" | "column"
             <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined} className={`${linkBase} text-lg ${matches(pathname, item.href) ? currentClass : idleClass}`}>
               {item.label}
             </Link>
-            {item.children && item.children.length > 0 && (
+            {item.children?.length ? (
               <ul aria-label={`${item.label} pages`} className="mb-2 ml-3 border-l border-line pl-2">
-                {item.children.map((child) => (
-                  <li key={child.href + child.label}>
-                    <Link href={child.href} aria-current={pathname === child.href ? "page" : undefined} className={`${linkBase} text-base font-medium ${pathname === child.href ? "text-navy" : idleClass}`}>
-                      {child.label}
-                    </Link>
-                  </li>
-                ))}
+                {item.children.map((child) => {
+                  const current = childIsCurrent(pathname, child.href);
+                  return (
+                    <li key={child.href}>
+                      <Link href={child.href} aria-current={current ? "page" : undefined} className={`${linkBase} text-base font-medium ${current ? "text-navy" : idleClass}`}>
+                        {child.label}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
-            )}
+            ) : null}
           </li>
         ))}
       </ul>
@@ -98,11 +106,11 @@ export function NavLinks({ orientation, items }: { orientation: "row" | "column"
               <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-line bg-white p-2 shadow-xl">
                 <ul aria-label={`${item.label} pages`}>
                   {item.children.map((child) => (
-                    <li key={child.href + child.label}>
+                    <li key={child.href}>
                       <Link
                         href={child.href}
-                        aria-current={pathname === child.href ? "page" : undefined}
-                        className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] font-semibold transition-colors hover:bg-navy-50 hover:text-navy ${focusRing} ${pathname === child.href ? "text-navy" : "text-ink-muted"}`}
+                        aria-current={childIsCurrent(pathname, child.href) ? "page" : undefined}
+                        className={`flex min-h-11 items-center rounded-lg px-3 text-[15px] font-semibold transition-colors hover:bg-navy-50 hover:text-navy ${focusRing} ${childIsCurrent(pathname, child.href) ? "text-navy" : "text-ink-muted"}`}
                       >
                         {child.label}
                       </Link>
