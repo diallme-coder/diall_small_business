@@ -5,6 +5,7 @@ import { getAppearanceDraft } from "@/lib/appearance-store";
 import { db } from "@/lib/db";
 import { formatBusinessDateTime } from "@/lib/business-time";
 import { getBusiness } from "@/lib/business-settings";
+import { FONT_CLASS } from "@/lib/fonts";
 import { AppearanceForm } from "./AppearanceForm";
 
 export const metadata: Metadata = { title: "Website appearance" };
@@ -34,7 +35,7 @@ export default async function AppearancePage() {
           ? `Draft last saved ${formatBusinessDateTime(updatedAt)}.`
           : "No draft yet. The form starts from the look the website uses now."}
       </p>
-      <AppearanceForm initial={draft} images={images} businessName={business.name} />
+      <AppearanceForm initial={draft} images={images} businessName={business.name} fontClasses={FONT_CLASS} />
     </>
   );
 }

@@ -10,19 +10,24 @@ type Tx = Prisma.TransactionClient;
 export const invoiceDetailInclude = {
   items: { orderBy: { id: "asc" } },
   customer: true,
-  receipt: true,
+  // The payment, then its reversal when the invoice was refunded or voided after payment.
+  receipts: { orderBy: { issuedAt: "asc" } },
 } satisfies Prisma.InvoiceInclude;
 
 /** Receipt PDF data plus the owning customer, so the caller can check access. */
 export async function loadReceiptForPdf(receiptId: string): Promise<{ customerId: string; data: ReceiptData } | null> {
   const receipt = await db.receipt.findUnique({
     where: { id: receiptId },
-    include: { customer: true, invoice: { include: { items: { orderBy: { id: "asc" } } } } },
+    include: {
+      customer: true,
+      reverses: { select: { number: true } },
+      invoice: { include: { items: { orderBy: { id: "asc" } } } },
+    },
   });
   if (!receipt) return null;
   return {
     customerId: receipt.customerId,
-    data: buildReceiptData({ ...receipt.invoice, customer: receipt.customer, receipt }),
+    data: buildReceiptData({ ...receipt.invoice, customer: receipt.customer }, receipt, receipt.reverses?.number ?? null),
   };
 }
 
@@ -56,6 +61,44 @@ export async function settleInvoice(tx: Tx, { invoiceId, method, stripePaymentIn
       currency: invoice.currency,
       paymentMethod: method,
       cardSummary: cardSummary ?? null,
+      issuedAt: now,
+    },
+  });
+}
+
+type Reversal = {
+  invoiceId: string;
+  /** REFUNDED when the money goes back, VOID when the payment was recorded by mistake. */
+  status: "REFUNDED" | "VOID";
+  /** How the money went back; the original method unless the refund came another way. */
+  method?: PaymentMethod;
+  now?: Date;
+};
+
+/**
+ * Moves a PAID invoice to REFUNDED or VOID and writes the reversing receipt for its payment. Run inside a
+ * transaction: the conditional update means two clicks, or a refund racing a void, can reverse a payment
+ * only once. Returns null unless the invoice was PAID.
+ */
+export async function reverseInvoicePayment(tx: Tx, { invoiceId, status, method, now = new Date() }: Reversal) {
+  const original = await tx.receipt.findFirst({ where: { invoiceId, kind: "PAYMENT" }, orderBy: { issuedAt: "asc" } });
+  if (!original) return null;
+
+  const claimed = await tx.invoice.updateMany({ where: { id: invoiceId, status: "PAID" }, data: { status } });
+  if (claimed.count === 0) return null;
+
+  const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
+  return tx.receipt.create({
+    data: {
+      number: await nextNumber(tx, "RFD", now),
+      invoiceId,
+      customerId: invoice.customerId,
+      kind: "REVERSAL",
+      reversesId: original.id,
+      amountCents: -invoice.totalCents,
+      currency: invoice.currency,
+      paymentMethod: method ?? invoice.paymentMethod ?? original.paymentMethod,
+      cardSummary: original.cardSummary,
       issuedAt: now,
     },
   });

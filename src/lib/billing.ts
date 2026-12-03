@@ -1,5 +1,5 @@
 // Pure billing helpers: no database, no Stripe. Safe to import from client components.
-import type { LineKind, PaymentMethod } from "@prisma/client";
+import type { InvoiceStatus, LineKind, PaymentMethod, ReceiptKind } from "@prisma/client";
 import { formatBusinessDateTime } from "./business-time";
 import { customerDisplayName } from "./customers";
 import { PAYMENT_METHOD } from "./status-display";
@@ -58,6 +58,77 @@ export function summarize(items: readonly PricedLine[]): Summary {
   };
 }
 
+// ─── Sales tax ─────────────────────────────────────────────────────────────
+
+/**
+ * Rates are stored in parts per million of the price: 1,000,000 is 100%, so 8.875% is 88,750. Basis points
+ * cannot hold the third decimal New York's combined rate needs.
+ */
+export const TAX_RATE_SCALE = 1_000_000;
+
+/**
+ * Which line kinds carry New York sales tax, as the office classifies them. Tax preparation, notary work and
+ * shipping are services and are not taxed; printing produces tangible property and is. Other charges stand for
+ * services such as money transfer fees and are not taxed either, so a taxable printed item belongs under
+ * Printing. The rate is entered on each invoice; an accountant should confirm both for the business.
+ */
+export const TAXABLE_LINE_KIND: Record<LineKind, boolean> = {
+  TAX_SERVICE: false,
+  SHIPPING: false,
+  NOTARY: false,
+  PRINTING: true,
+  OTHER: false,
+};
+
+/** The classification shown beside a line kind: "Taxable" for printing, "Exempt" for the services. */
+export function taxMarker(kind: LineKind): "Taxable" | "Exempt" {
+  return TAXABLE_LINE_KIND[kind] ? "Taxable" : "Exempt";
+}
+
+/** "Printing Fee (taxable)" — one label for the invoice form and both receipt renderers. */
+export function kindFeeLabel(kind: LineKind): string {
+  return `${FEE_LABEL[kind]} (${taxMarker(kind).toLowerCase()})`;
+}
+
+/** "8.875" -> 88,750. Up to three decimals and at most 100%; null for anything else. */
+export function parseTaxRatePercent(value: string): number | null {
+  const text = value.trim();
+  if (!/^\d{1,3}(\.\d{1,3})?$/.test(text)) return null;
+  const [whole, fraction = ""] = text.split(".");
+  const ppm = Number(whole) * 10_000 + Number(fraction.padEnd(3, "0")) * 10;
+  return ppm <= TAX_RATE_SCALE ? ppm : null;
+}
+
+/** The stored rate as a percent without trailing zeros: 88,750 -> "8.875". */
+export function formatTaxRatePercent(ppm: number): string {
+  return (ppm / 10_000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+export type InvoiceTotals = {
+  /** What the lines add up to before tax. */
+  subtotalCents: number;
+  /** The part of the subtotal that carries tax. */
+  taxableCents: number;
+  taxCents: number;
+  totalCents: number;
+};
+
+/**
+ * The money on an invoice: the line subtotal, the taxable part of it, the tax rounded once to the cent, and
+ * the total charged. The rate comes from parseTaxRatePercent, so it is already 0–100%.
+ */
+export function invoiceTotals(items: readonly PricedLine[], taxRatePpm: number): InvoiceTotals {
+  let subtotalCents = 0;
+  let taxableCents = 0;
+  for (const item of items) {
+    const line = lineTotalCents(item);
+    subtotalCents += line;
+    if (TAXABLE_LINE_KIND[item.kind]) taxableCents += line;
+  }
+  const taxCents = Math.round((taxableCents * taxRatePpm) / TAX_RATE_SCALE);
+  return { subtotalCents, taxableCents, taxCents, totalCents: subtotalCents + taxCents };
+}
+
 // ─── Card and payment labels ───────────────────────────────────────────────
 
 const CARD_BRAND: Record<string, string> = {
@@ -85,8 +156,10 @@ export function paymentLabel(method: PaymentMethod, cardSummary: string | null):
 
 export type ReceiptLine = PricedLine & { description: string; totalCents: number };
 
+export type ReceiptTitle = "Receipt" | "Invoice" | "Refund receipt" | "Void receipt";
+
 export type ReceiptData = {
-  title: "Receipt" | "Invoice";
+  title: ReceiptTitle;
   /** Receipt number once paid, otherwise the invoice number. */
   number: string;
   invoiceNumber: string;
@@ -95,30 +168,60 @@ export type ReceiptData = {
   currency: string;
   lines: ReceiptLine[];
   summary: Summary;
+  /** The lines before tax; negative on a reversal, like every amount on it. */
+  subtotalCents: number;
+  taxRatePpm: number;
+  taxCents: number;
+  /** The money the document is for: subtotal plus tax, or the negative of that on a reversal. */
+  totalCents: number;
   /** Null while the invoice is unpaid. */
   paymentLabel: string | null;
+  /** On a reversal, the receipt it undoes. */
+  originalNumber: string | null;
+};
+
+/** The receipt row a document is built from: the payment, or the reversal that undoes one. */
+export type ReceiptForData = {
+  number: string;
+  kind: ReceiptKind;
+  issuedAt: Date;
+  paymentMethod: PaymentMethod;
+  cardSummary: string | null;
 };
 
 export type InvoiceForReceipt = {
   number: string;
+  status: InvoiceStatus;
   currency: string;
   createdAt: Date;
+  /** Stored totals, so the document shows what was charged even if the line arithmetic changed since. */
+  subtotalCents: number;
+  taxRatePpm: number;
+  taxCents: number;
+  totalCents: number;
   customer: { firstName: string; lastName: string };
   items: ReadonlyArray<PricedLine & { description: string }>;
-  receipt: { number: string; issuedAt: Date; paymentMethod: PaymentMethod; cardSummary: string | null } | null;
 };
 
-export function buildReceiptData(invoice: InvoiceForReceipt): ReceiptData {
-  const lines = invoice.items.map((item) => ({
-    kind: item.kind,
-    description: item.description,
-    quantity: item.quantity,
-    unitAmountCents: item.unitAmountCents,
-    totalCents: lineTotalCents(item),
-  }));
-  const { receipt } = invoice;
+/**
+ * The document for one invoice: the unpaid invoice, its receipt, or the reversal written when it is
+ * refunded or voided. A reversal repeats the invoice lines with negative amounts, so its printed total is
+ * the money that went back, and a payment reversed for a void reads "Void receipt" rather than a refund.
+ */
+export function buildReceiptData(invoice: InvoiceForReceipt, receipt: ReceiptForData | null, originalNumber: string | null = null): ReceiptData {
+  const reversal = receipt?.kind === "REVERSAL";
+  const lines = invoice.items.map((item) => {
+    const totalCents = lineTotalCents(item);
+    return {
+      kind: item.kind,
+      description: item.description,
+      quantity: item.quantity,
+      unitAmountCents: reversal ? -item.unitAmountCents : item.unitAmountCents,
+      totalCents: reversal ? -totalCents : totalCents,
+    };
+  });
   return {
-    title: receipt ? "Receipt" : "Invoice",
+    title: !receipt ? "Invoice" : reversal ? (invoice.status === "VOID" ? "Void receipt" : "Refund receipt") : "Receipt",
     number: receipt?.number ?? invoice.number,
     invoiceNumber: invoice.number,
     issuedAt: receipt?.issuedAt ?? invoice.createdAt,
@@ -126,22 +229,51 @@ export function buildReceiptData(invoice: InvoiceForReceipt): ReceiptData {
     currency: invoice.currency,
     lines,
     summary: summarize(lines),
+    subtotalCents: reversal ? -invoice.subtotalCents : invoice.subtotalCents,
+    taxRatePpm: invoice.taxRatePpm,
+    taxCents: reversal ? -invoice.taxCents : invoice.taxCents,
+    totalCents: reversal ? -invoice.totalCents : invoice.totalCents,
     paymentLabel: receipt ? paymentLabel(receipt.paymentMethod, receipt.cardSummary) : null,
+    originalNumber: reversal ? originalNumber : null,
   };
 }
 
 /**
  * Label/value rows shared by the print view and the PDF. An unpaid invoice shows "Invoice Number" only;
- * a receipt shows its own number and the invoice it settled.
+ * a receipt shows its own number, the invoice it settled and, when it is a reversal, what it undoes.
  */
 export function detailRows(data: ReceiptData): Array<[label: string, value: string]> {
-  const isReceipt = data.title === "Receipt";
+  const isReceipt = data.title !== "Invoice";
+  const methodLabel = data.title === "Refund receipt" ? "Refund Method" : data.title === "Void receipt" ? "Payment Reversed" : "Payment Method";
   return [
     [isReceipt ? "Receipt Number" : "Invoice Number", data.number],
     ...(isReceipt ? [["Invoice Number", data.invoiceNumber] as [string, string]] : []),
+    ...(data.originalNumber ? [["Original Receipt", data.originalNumber] as [string, string]] : []),
     ["Date", `${formatBusinessDateTime(data.issuedAt)} (New York time)`],
     ["Customer Name", data.customerName],
     ["Service Type", data.summary.serviceType],
-    ["Payment Method", data.paymentLabel ?? "Unpaid"],
+    [methodLabel, data.paymentLabel ?? "Unpaid"],
   ];
+}
+
+/** "Total Amount" for a sale, "Total Refunded" for money returned, "Total Reversed" for a voided payment. */
+export function totalLabel(data: Pick<ReceiptData, "title">): string {
+  if (data.title === "Refund receipt") return "Total Refunded";
+  if (data.title === "Void receipt") return "Total Reversed";
+  return "Total Amount";
+}
+
+/** How the money moved, phrased for the document: paid, refunded to, or reversed. */
+export function paymentSentence(data: Pick<ReceiptData, "title" | "paymentLabel">): string | null {
+  if (!data.paymentLabel) return null;
+  if (data.title === "Refund receipt") return `Refunded to ${data.paymentLabel}.`;
+  if (data.title === "Void receipt") return `Payment reversed (${data.paymentLabel}).`;
+  return `Paid: ${data.paymentLabel}.`;
+}
+
+/** The line under a reversal that says which invoice it belongs to; null on a normal receipt. */
+export function closingLine(data: Pick<ReceiptData, "title" | "invoiceNumber">): string | null {
+  if (data.title === "Refund receipt") return `Invoice ${data.invoiceNumber} is refunded.`;
+  if (data.title === "Void receipt") return `Invoice ${data.invoiceNumber} is void.`;
+  return null;
 }

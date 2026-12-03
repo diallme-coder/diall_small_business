@@ -2,13 +2,18 @@ import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { ButtonLink } from "@/components/ui";
 import { BUSINESS } from "@/lib/business";
-import { getAppearance } from "@/lib/appearance-store";
+import { HEADER_IMAGE_ASPECT } from "@/lib/appearance";
+import { getAppearance, imageAltText } from "@/lib/appearance-store";
 import { getBusiness } from "@/lib/business-settings";
 import { anyTaxService } from "@/lib/business-profile";
 import { Container } from "./Container";
 import { CounterScene } from "./CounterScene";
 import { hoursSummary } from "./hours";
 import { Icon, type IconName } from "./Icon";
+
+// The picture column at its widest: (max-w-6xl 1152 − container padding 64 − grid gap 56) × 0.95/2 ≈ 490px.
+// Below lg the picture spans the container, whose padding is 48px from sm and 32px on phones.
+const HEADER_IMAGE_SIZES = "(min-width: 1024px) 490px, (min-width: 640px) calc(100vw - 48px), calc(100vw - 32px)";
 
 const riseDelay = (ms: number): CSSProperties => ({ "--rise-delay": `${ms}ms` }) as CSSProperties;
 const onDark = "border-white! bg-transparent! text-white! hover:bg-white/10!";
@@ -27,6 +32,8 @@ function HeroFact({ icon, children }: { icon: IconName; children: ReactNode }) {
 export async function Hero() {
   const business = await getBusiness();
   const look = await getAppearance();
+  // The library's own description of the photo; without one it is decorative and the business name is in the heading.
+  const headerAlt = look.headerImageId ? await imageAltText(look.headerImageId) : "";
   const tax = anyTaxService(business.services);
   const shipping = business.services.shipping;
   return (
@@ -66,15 +73,15 @@ export async function Hero() {
           <div aria-hidden="true" className="absolute -inset-3 rounded-[2rem] border-2 border-dashed border-kraft/60" />
           <div className="relative overflow-hidden rounded-3xl shadow-2xl ring-1 ring-white/15">
             {look.headerImageId ? (
-              // The chosen header picture; the business name is the alt text, since the picture is a photo of the office or the team.
-              // A fixed 4:3 frame keeps the page from jumping while the photo loads, and next/image serves it at the width it is drawn.
-              <div className="relative aspect-[4/3]">
+              // The chosen header picture, described by its library alt text. The frame's shape comes from
+              // lib/appearance, so the appearance form draws the same crop beside each picture.
+              <div className="relative" style={{ aspectRatio: HEADER_IMAGE_ASPECT }}>
                 <Image
                   src="/api/appearance/image/header"
-                  alt={business.name}
+                  alt={headerAlt}
                   fill
                   priority
-                  sizes="(min-width: 1024px) 45vw, (min-width: 640px) 88vw, 92vw"
+                  sizes={HEADER_IMAGE_SIZES}
                   className="object-cover"
                 />
               </div>

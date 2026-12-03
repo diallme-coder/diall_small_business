@@ -48,7 +48,7 @@ export default async function TaxClientPage({ params }: { params: Promise<{ cust
         {customer.taxReturns.map((r) => (
           <Card key={r.id} className="space-y-3">
             <p className="font-semibold text-ink">{r.taxYear} · {RETURN_TYPE[r.returnType].label}</p>
-            <TaxReturnTimeline status={r.status} />
+            <TaxReturnTimeline status={r.status} filedAt={r.filedAt} />
             <TaxReturnStatusForm taxReturnId={r.id} status={r.status} staffNote={r.staffNote} />
           </Card>
         ))}

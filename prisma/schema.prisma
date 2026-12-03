@@ -88,6 +88,9 @@ model Customer {
   zip               String?   @db.VarChar(10)
   preferredLanguage String    @default("English")
   notes             String?   @db.VarChar(1000)
+  // When the last post-service review request went out. One visit can pay an invoice and complete an
+  // appointment; the cooldown in src/lib/review-email.ts keeps that to one ask.
+  lastReviewRequestAt DateTime?
   deletedAt         DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
@@ -147,6 +150,8 @@ model Appointment {
   staffNote  String?            @db.VarChar(1000)
   // Set when the day-before reminder went out, or when the confirmation already covered it.
   reminderSentAt DateTime?
+  // Set once the post-service review request went out, so a second status change cannot ask again.
+  reviewRequestedAt DateTime?
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
 
@@ -357,6 +362,7 @@ enum InvoiceStatus {
   OPEN
   PAID
   VOID
+  REFUNDED
 }
 
 enum LineKind {
@@ -381,17 +387,26 @@ model Invoice {
   createdById             String
   createdBy               User           @relation("InvoiceCreator", fields: [createdById], references: [id], onDelete: Restrict)
   currency                String         @default("usd")
+  // Sales tax: the lines before tax, the rate in parts per million (88,750 is 8.875%), the tax rounded to
+  // the cent, and the total charged. totalCents stays subtotalCents + taxCents; invoices that predate the
+  // tax have subtotalCents equal to their total and no tax.
+  subtotalCents           Int
+  taxRatePpm              Int
+  taxCents                Int
   totalCents              Int
   status                  InvoiceStatus  @default(OPEN)
   paymentMethod           PaymentMethod?
   stripeCheckoutSessionId String?        @unique
   stripePaymentIntentId   String?        @unique
   paidAt                  DateTime?
+  // Set once the post-service review request went out, so a webhook retry cannot ask again.
+  reviewRequestedAt       DateTime?
   createdAt               DateTime       @default(now())
   updatedAt               DateTime       @updatedAt
 
-  items   InvoiceItem[]
-  receipt Receipt?
+  items    InvoiceItem[]
+  // A paid invoice has its payment receipt; a refund or a voided paid invoice adds the reversal beside it.
+  receipts Receipt[]
 
   @@index([customerId, createdAt])
   @@index([status, paidAt])
@@ -407,13 +422,25 @@ model InvoiceItem {
   unitAmountCents Int
 }
 
+// PAYMENT is the receipt for money taken; REVERSAL undoes one when the invoice is refunded or voided.
+enum ReceiptKind {
+  PAYMENT
+  REVERSAL
+}
+
 model Receipt {
   id            String        @id @default(cuid())
   number        String        @unique
-  invoiceId     String        @unique
+  invoiceId     String
   invoice       Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   customerId    String
   customer      Customer      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  kind          ReceiptKind   @default(PAYMENT)
+  // The receipt this one undoes. One reversal per payment, enforced by the unique index.
+  reversesId    String?       @unique
+  reverses      Receipt?      @relation("ReceiptReversal", fields: [reversesId], references: [id], onDelete: SetNull)
+  reversedBy    Receipt?      @relation("ReceiptReversal")
+  // Negative on a reversal: the money that went back.
   amountCents   Int
   currency      String        @default("usd")
   paymentMethod PaymentMethod
@@ -421,6 +448,7 @@ model Receipt {
   issuedAt      DateTime      @default(now())
 
   @@index([customerId, issuedAt])
+  @@index([invoiceId])
 }
 
 // Stripe webhook idempotency: each event id is processed once.

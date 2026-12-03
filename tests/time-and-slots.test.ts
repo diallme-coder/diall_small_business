@@ -6,6 +6,7 @@ import { businessMinutesOfDay, businessYear, dayBoundsUtc, zonedTimeToUtc } from
 import {
   appointmentMinutes,
   bookableSlots,
+  confirmationCoversReminder,
   findBookableSlot,
   isClosedDate,
   nextOpenDate,
@@ -188,6 +189,14 @@ test("a day whose times have all passed is skipped for the next morning", () => 
 test("no open day in the whole window gives no date", () => {
   const alwaysClosed: ScheduleContext = { hours: [{ label: "Every day", days: [0, 1, 2, 3, 4, 5, 6], closed: true }], closedDates: [] };
   assert.equal(nextOpenDate("2026-12-01", NOW, alwaysClosed, "TAX_FILING"), null);
+});
+
+test("a booking inside the reminder lead is already covered by its confirmation", () => {
+  const inHours = (hours: number) => new Date(NOW.getTime() + hours * 3_600_000);
+  // The cron reminds day-before bookings; one made inside that window has the confirmation instead.
+  assert.equal(confirmationCoversReminder(inHours(23), NOW), true);
+  assert.equal(confirmationCoversReminder(inHours(APPOINTMENTS.reminderLeadHours), NOW), true);
+  assert.equal(confirmationCoversReminder(inHours(APPOINTMENTS.reminderLeadHours + 1), NOW), false);
 });
 
 test("the office counts as closed on a closed day, even inside opening hours", () => {

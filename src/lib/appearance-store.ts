@@ -27,6 +27,17 @@ export const getAppearance = cache(async (): Promise<Appearance> => {
   }
 });
 
+/** The alt text the image library holds for a published picture; "" when there is none, so the picture reads as decorative. */
+export async function imageAltText(id: string): Promise<string> {
+  try {
+    const image = await db.libraryImage.findUnique({ where: { id }, select: { altText: true } });
+    return image?.altText ?? "";
+  } catch (error) {
+    console.error("Appearance: could not read the header picture's alt text.", error instanceof Error ? error.message : error);
+    return "";
+  }
+}
+
 /** The draft staff are editing, read straight from the database. With no draft yet, it starts from the published look. */
 export async function getAppearanceDraft(): Promise<{ draft: Appearance; hasDraft: boolean; updatedAt: Date | null }> {
   const row = await db.businessSettings.findUnique({ where: { id: DRAFT_ID } });

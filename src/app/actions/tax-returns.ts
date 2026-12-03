@@ -86,8 +86,9 @@ export async function updateTaxReturnStatusAction(input: unknown): Promise<Actio
   if (!current) return fail("Tax return not found.");
 
   const now = new Date();
-  // A return can't be accepted without having been filed, so ACCEPTED backfills filedAt.
-  const filedAt = status === "FILED" || status === "ACCEPTED" ? (current.filedAt ?? now) : current.filedAt;
+  // A return can't be accepted or rejected by the IRS without having been filed, so those statuses record
+  // filedAt when it was skipped. That keeps the customer's progress line honest.
+  const filedAt = status === "FILED" || status === "ACCEPTED" || status === "REJECTED" ? (current.filedAt ?? now) : current.filedAt;
   const acceptedAt = status === "ACCEPTED" ? now : current.acceptedAt;
 
   await db.taxReturn.update({ where: { id: current.id }, data: { status, staffNote, filedAt, acceptedAt } });

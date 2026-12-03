@@ -21,9 +21,11 @@ type MonthRevenue = { key: string; label: string; cents: number };
 async function monthlyRevenue(): Promise<MonthRevenue[]> {
   // Prisma stores DateTime as timestamp without time zone holding UTC, so convert to UTC first, then to New York.
   const paidAtLocal = Prisma.sql`("paidAt" AT TIME ZONE 'UTC' AT TIME ZONE ${BUSINESS.timeZone})`;
+  // Sales tax is collected for the state, not earned, so revenue is the line subtotal. The by-kind card below
+  // sums the same line amounts, so the two still add up. Invoices written before tax have subtotal = total.
   const rows = await db.$queryRaw<{ month: string; cents: number }[]>(Prisma.sql`
     SELECT to_char(date_trunc('month', ${paidAtLocal}), 'YYYY-MM') AS month,
-           SUM("totalCents")::int AS cents
+           SUM("subtotalCents")::int AS cents
     FROM "Invoice"
     WHERE status = 'PAID'
       AND ${paidAtLocal} >=

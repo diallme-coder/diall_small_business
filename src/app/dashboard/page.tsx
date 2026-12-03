@@ -3,10 +3,11 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { formatBusinessDateTime } from "@/lib/business-time";
-import { APPOINTMENT_SERVICE, RETURN_STATUS, SHIPMENT_STATUS } from "@/lib/status-display";
+import { APPOINTMENT_SERVICE, SHIPMENT_STATUS } from "@/lib/status-display";
 import { formatCents } from "@/lib/money";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { StatCard } from "@/components/shell/StatCard";
+import { TaxReturnStatusCard } from "@/components/documents/TaxReturnStatusCard";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -20,7 +21,12 @@ async function loadOverview(customerId: string) {
     db.document.groupBy({ by: ["status"], where: { customerId, deletedAt: null }, _count: { _all: true } }),
     db.invoice.aggregate({ where: { customerId, status: "OPEN" }, _sum: { totalCents: true }, _count: { _all: true } }),
     db.shipment.findFirst({ where: { customerId }, orderBy: { createdAt: "desc" } }),
-    db.taxReturn.findFirst({ where: { customerId }, orderBy: [{ taxYear: "desc" }, { createdAt: "desc" }] }),
+    // Only the fields the customer card shows: the staff note is never read for a customer view.
+    db.taxReturn.findFirst({
+      where: { customerId },
+      orderBy: [{ taxYear: "desc" }, { createdAt: "desc" }],
+      select: { taxYear: true, returnType: true, status: true, filedAt: true },
+    }),
   ]);
 
   const countFor = (...statuses: string[]) =>
@@ -69,9 +75,19 @@ export default async function DashboardOverviewPage() {
           )}
         </StatCard>
 
-        <StatCard label="Tax return" value={latestReturn ? RETURN_STATUS[latestReturn.status].label : "No return yet"}>
-          {latestReturn ? <p>Tax year {latestReturn.taxYear}</p> : <p>Book a tax appointment to get started.</p>}
-        </StatCard>
+        {latestReturn ? (
+          <TaxReturnStatusCard
+            label="Tax return"
+            taxYear={latestReturn.taxYear}
+            returnType={latestReturn.returnType}
+            status={latestReturn.status}
+            filedAt={latestReturn.filedAt}
+          />
+        ) : (
+          <StatCard label="Tax return" value="No return yet">
+            <p>Book a tax appointment to get started.</p>
+          </StatCard>
+        )}
 
         <StatCard label="Documents" value={`${overview.documentsReceived} received`}>
           {documentsNeeded ? (

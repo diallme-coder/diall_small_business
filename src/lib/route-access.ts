@@ -18,23 +18,53 @@ export const PROTECTED_PATHS: ReadonlyArray<string> = [
   "/api/labels",
 ];
 
+export type SelfGuardedRoute = {
+  /** The route file's URL, with "[id]" kept as a segment. */
+  readonly path: string;
+  /** The function every exported handler in that file calls before it acts on the request. */
+  readonly guard: string;
+};
+
 /**
- * Public API prefixes, deliberately not in the list above because every handler under them proves who is
- * calling before it acts: the CRON_SECRET bearer (`/api/cron`), the Stripe signature (`/api/stripe`), an
- * allowlisted event name and a rate limit (`/api/analytics`), an admin or staff permission checked inside
- * the handler (`/api/admin`, `/api/appearance`, `/api/images`, `/api/workplace`), and rate limits with a
- * signed-in customer on the chat routes (`/api/chat`). Kept here so the split is a decision, not an
- * omission; tests check that every route file under src/app/api is in one list or the other.
+ * Public API routes: the middleware does not stop them, so every handler under them has to prove something
+ * itself. The function named is that proof, in the same spirit for each kind:
+ *
+ * - a signed-in session        `getCurrentUser` (customer), `apiUser` (customer or staff, returning the 401/403)
+ * - a staff member             `getStaffForApi` (staff, and only behind two-step sign-in)
+ * - the CRON_SECRET bearer     `cronRefusal`
+ * - a Stripe signature         `constructEvent`
+ * - an allowlisted event name  `isTrackedName`
+ * - only what staff published  `getAppearance` (the two appearance routes serve a public asset by design)
+ *
+ * The list is checked, not trusted: tests/self-guarded-routes.test.ts parses each file below with the
+ * TypeScript compiler and fails when a handler no longer makes its call, and the route test fails when a
+ * route under src/app/api is in neither list or an entry outlives its file. So a new public API route needs
+ * a real guard before the suite passes, not just a line in this array.
  */
-export const SELF_GUARDED_PATHS: ReadonlyArray<string> = [
-  "/api/analytics",
-  "/api/admin",
-  "/api/appearance",
-  "/api/chat",
-  "/api/cron",
-  "/api/images",
-  "/api/stripe",
-  "/api/workplace",
+export const SELF_GUARDED_ROUTES: ReadonlyArray<SelfGuardedRoute> = [
+  { path: "/api/admin/activity/export", guard: "getStaffForApi" },
+  { path: "/api/admin/chat", guard: "getStaffForApi" },
+  { path: "/api/admin/chat/[id]", guard: "getStaffForApi" },
+  { path: "/api/analytics", guard: "isTrackedName" },
+  { path: "/api/appearance/image/[slot]", guard: "getAppearance" },
+  { path: "/api/appearance/video", guard: "getAppearance" },
+  { path: "/api/appearance/video/confirm", guard: "apiUser" },
+  { path: "/api/appearance/video/upload-url", guard: "apiUser" },
+  { path: "/api/chat", guard: "getCurrentUser" },
+  { path: "/api/chat/files/[id]", guard: "getCurrentUser" },
+  { path: "/api/chat/files/[id]/confirm", guard: "getCurrentUser" },
+  { path: "/api/chat/files/upload-url", guard: "getCurrentUser" },
+  { path: "/api/chat/messages", guard: "getCurrentUser" },
+  { path: "/api/cron/appointments", guard: "cronRefusal" },
+  { path: "/api/cron/sessions", guard: "cronRefusal" },
+  { path: "/api/images/[id]", guard: "getCurrentUser" },
+  { path: "/api/images/[id]/confirm", guard: "getCurrentUser" },
+  { path: "/api/images/upload-url", guard: "apiUser" },
+  { path: "/api/stripe/webhook", guard: "constructEvent" },
+  { path: "/api/workplace/forms/[id]", guard: "getStaffForApi" },
+  { path: "/api/workplace/templates/[id]/confirm", guard: "getStaffForApi" },
+  { path: "/api/workplace/templates/[id]/file", guard: "getStaffForApi" },
+  { path: "/api/workplace/templates/upload-url", guard: "getStaffForApi" },
 ];
 
 /** True when the path needs a signed-in session before it runs. */

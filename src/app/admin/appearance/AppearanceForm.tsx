@@ -12,6 +12,7 @@ import {
   COLOR_TOKENS,
   DEFAULT_APPEARANCE,
   DISPLAY_FONTS,
+  HEADER_IMAGE_ASPECT,
   HERO_HEADLINE_DEFAULT,
   MAX_HEADLINE,
   MAX_TAGLINE,
@@ -28,7 +29,18 @@ export type ImageOption = { id: string; title: string; altText: string };
 
 const DEFAULT_TAGLINE = "Fast Tax Filing, Shipping Between the U.S. and Niger, Professional Business Services";
 
-export function AppearanceForm({ initial, images, businessName }: { initial: Appearance; images: ImageOption[]; businessName: string }) {
+export function AppearanceForm({
+  initial,
+  images,
+  businessName,
+  fontClasses,
+}: {
+  initial: Appearance;
+  images: ImageOption[];
+  businessName: string;
+  /** The class that defines each font family, so the preview can show the draft pair before it is published. */
+  fontClasses: Record<BodyFontKey | DisplayFontKey, string>;
+}) {
   const [look, setLook] = useState<Appearance>(initial);
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
   const [pending, startTransition] = useTransition();
@@ -155,9 +167,10 @@ export function AppearanceForm({ initial, images, businessName }: { initial: App
           <ImagePicker
             name="headerImageId"
             legend="Header picture"
-            hint="Shown on the home page in place of the illustration."
+            hint="Shown on the home page in place of the illustration. Landscape pictures fill the frame best."
             value={look.headerImageId}
             images={images}
+            pictureAspect={HEADER_IMAGE_ASPECT}
             onChange={(id) => update("headerImageId", id)}
             error={fieldError(result, "headerImageId")}
           />
@@ -184,7 +197,10 @@ export function AppearanceForm({ initial, images, businessName }: { initial: App
       <div className="space-y-3 lg:sticky lg:top-24 lg:self-start">
         <h2 className="font-display text-lg font-bold text-navy">Preview</h2>
         <p className="text-sm text-ink-muted">This shows your draft. The website changes only when you publish.</p>
-        <div style={vars} className="overflow-hidden rounded-2xl border border-line bg-paper font-sans text-ink shadow-sm">
+        <div
+          style={vars}
+          className={`${fontClasses[look.bodyFont]} ${fontClasses[look.displayFont]} overflow-hidden rounded-2xl border border-line bg-paper font-sans text-ink shadow-sm`}
+        >
           <div className="flex items-center gap-3 border-b border-line bg-white px-4 py-3">
             {look.logoImageId ? (
               <img src={`/api/images/${look.logoImageId}`} alt="" className="size-9 rounded-lg object-contain" />
@@ -198,7 +214,7 @@ export function AppearanceForm({ initial, images, businessName }: { initial: App
             <p className="mt-2 font-display text-2xl font-extrabold leading-tight">{headline}</p>
             <p className="mt-2 text-sm text-[#c9d6ee]">{tagline}</p>
             <span className="mt-4 inline-block rounded-lg bg-signal px-4 py-2 text-sm font-bold text-white">File Taxes</span>
-            {look.headerImageId && <p className="mt-3 text-xs text-[#c9d6ee]">Header picture: shown in place of the illustration.</p>}
+            {look.headerImageId && <CroppedPicture id={look.headerImageId} alt="" className="mt-3" />}
           </div>
           <div className="space-y-2 p-5">
             <p className="font-display text-sm font-bold text-navy">Sections on the home page</p>
@@ -216,6 +232,19 @@ export function AppearanceForm({ initial, images, businessName }: { initial: App
         </div>
       </div>
     </div>
+  );
+}
+
+/** A picture in the home page's frame, so the samples and the preview show the crop visitors get. */
+function CroppedPicture({ id, alt, className = "" }: { id: string; alt: string; className?: string }) {
+  return (
+    <img
+      src={`/api/images/${id}`}
+      alt={alt}
+      loading="lazy"
+      style={{ aspectRatio: HEADER_IMAGE_ASPECT }}
+      className={`w-full rounded-lg bg-mist object-cover ${className}`}
+    />
   );
 }
 
@@ -289,6 +318,7 @@ function ImagePicker({
   images,
   onChange,
   error,
+  pictureAspect,
 }: {
   name: string;
   legend: string;
@@ -297,8 +327,11 @@ function ImagePicker({
   images: ImageOption[];
   onChange: (id: string | null) => void;
   error?: string;
+  /** The shape the site crops this picture to; the samples show that crop instead of the whole file. */
+  pictureAspect?: string;
 }): ReactNode {
   const option = "flex cursor-pointer flex-col gap-2 rounded-xl border p-2 focus-within:outline-3 focus-within:outline-signal";
+  const crop = pictureAspect ? { aspectRatio: pictureAspect } : undefined;
   return (
     <fieldset className="space-y-3">
       <legend className="font-display text-lg font-bold text-navy">{legend}</legend>
@@ -307,13 +340,17 @@ function ImagePicker({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <label className={`${option} ${value === null ? "border-navy bg-navy-50" : "border-line"}`}>
           <input type="radio" name={name} checked={value === null} onChange={() => onChange(null)} className="sr-only" />
-          <span className="grid h-20 place-items-center rounded-lg bg-mist text-sm text-ink-muted">Default</span>
+          <span className={`grid place-items-center rounded-lg bg-mist text-sm text-ink-muted ${pictureAspect ? "" : "h-20"}`} style={crop}>Default</span>
           <span className="text-xs font-semibold">No picture</span>
         </label>
         {images.map((image) => (
           <label key={image.id} className={`${option} ${value === image.id ? "border-navy bg-navy-50" : "border-line"}`}>
             <input type="radio" name={name} value={image.id} checked={value === image.id} onChange={() => onChange(image.id)} className="sr-only" />
-            <img src={`/api/images/${image.id}`} alt={image.altText} loading="lazy" className="h-20 w-full rounded-lg bg-mist object-contain" />
+            {pictureAspect ? (
+              <CroppedPicture id={image.id} alt={image.altText} />
+            ) : (
+              <img src={`/api/images/${image.id}`} alt={image.altText} loading="lazy" className="h-20 w-full rounded-lg bg-mist object-contain" />
+            )}
             <span className="truncate text-xs font-semibold">{image.title}</span>
           </label>
         ))}

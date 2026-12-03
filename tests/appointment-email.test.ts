@@ -75,6 +75,18 @@ test("each bookable service is named the way the site names it", () => {
   }
 });
 
+test("a counter booking is confirmed in writing without promising a call first", () => {
+  const email = appointmentMessage({ kind: "confirmation", service: "TAX_FILING", startsAt: STARTS_AT, name: "Ana Diall", confirmed: true }, BUSINESS, SITE);
+
+  assert.ok(email.text.includes("Your appointment is booked and confirmed"), "a counter booking needs no confirmation call");
+  assert.ok(!email.text.includes("We will call you to confirm"), "it is already agreed with the customer");
+  assert.equal(email.subject, "Appointment booked: Dec 7, 2026 at 9:00 AM");
+  // The same written details the website confirmation carries.
+  for (const part of ["Dec 7, 2026 at 9:00 AM (New York time)", BUSINESS.fullAddress, BUSINESS.phone, ...APPOINTMENT_CHECKLIST]) {
+    assert.ok(email.text.includes(part), `text is missing: ${part}`);
+  }
+});
+
 test("the time shown is the New York wall clock in summer and in winter", () => {
   const at = (instant: string) =>
     appointmentMessage({ kind: "confirmation", service: "TAX_FILING", startsAt: new Date(instant), name: "Ana Diall" }, BUSINESS, SITE);

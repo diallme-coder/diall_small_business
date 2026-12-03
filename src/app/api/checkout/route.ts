@@ -3,7 +3,7 @@ import { logInput, logOutput } from "@/lib/activity";
 import type { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { STRIPE_MIN_CENTS } from "@/lib/billing";
+import { STRIPE_MIN_CENTS, formatTaxRatePercent } from "@/lib/billing";
 import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { jsonError, jsonResponse } from "@/lib/http";
@@ -39,13 +39,25 @@ async function startCheckout(invoice: CheckoutInvoice, customerEmail: string): P
   if (existing?.status === "open" && existing.url) return jsonResponse({ url: existing.url });
 
   const siteUrl = env("site").NEXT_PUBLIC_SITE_URL.replace(/\/$/, "");
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = invoice.items.map((item) => ({
+    quantity: item.quantity,
+    price_data: { currency: invoice.currency, unit_amount: item.unitAmountCents, product_data: { name: item.description } },
+  }));
+  // The tax is its own line so the amount Stripe charges is the invoice total the webhook checks it against.
+  if (invoice.taxCents > 0) {
+    lineItems.push({
+      quantity: 1,
+      price_data: {
+        currency: invoice.currency,
+        unit_amount: invoice.taxCents,
+        product_data: { name: `Sales tax (${formatTaxRatePercent(invoice.taxRatePpm)}%)` },
+      },
+    });
+  }
   const session = await stripe().checkout.sessions.create(
     {
       mode: "payment",
-      line_items: invoice.items.map((item) => ({
-        quantity: item.quantity,
-        price_data: { currency: invoice.currency, unit_amount: item.unitAmountCents, product_data: { name: item.description } },
-      })),
+      line_items: lineItems,
       customer_email: customerEmail,
       client_reference_id: invoice.id,
       metadata: { invoiceId: invoice.id },

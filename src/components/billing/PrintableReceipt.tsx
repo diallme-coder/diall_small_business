@@ -1,5 +1,5 @@
 import { getBusiness } from "@/lib/business-settings";
-import { FEE_LABEL, detailRows, type ReceiptData } from "@/lib/billing";
+import { FEE_LABEL, LINE_KINDS, closingLine, detailRows, formatTaxRatePercent, kindFeeLabel, paymentSentence, totalLabel, type ReceiptData } from "@/lib/billing";
 import { DISCLAIMERS } from "@/lib/disclaimers";
 import { formatCents } from "@/lib/money";
 
@@ -63,17 +63,35 @@ export async function PrintableReceipt({ data }: { data: ReceiptData }) {
       </table>
 
       <dl className="mt-4 ml-auto w-full max-w-xs space-y-1 text-sm">
-        <div className="flex justify-between"><dt>{FEE_LABEL.TAX_SERVICE}</dt><dd className="tabular-nums">{money(summary.taxServiceCents)}</dd></div>
-        <div className="flex justify-between"><dt>{FEE_LABEL.SHIPPING}</dt><dd className="tabular-nums">{money(summary.shippingCents)}</dd></div>
-        {summary.otherCents > 0 && (
-          <div className="flex justify-between"><dt>Other Charges</dt><dd className="tabular-nums">{money(summary.otherCents)}</dd></div>
+        {data.taxRatePpm > 0 ? (
+          // A taxed invoice shows each kind on its own row, with the marker that explains the tax. Grouping
+          // printing into "Other Charges" here would hide the only taxable line.
+          LINE_KINDS.filter((kind) => kind === "TAX_SERVICE" || kind === "SHIPPING" || summary.byKind[kind] !== 0).map((kind) => (
+            <div key={kind} className="flex justify-between"><dt>{kindFeeLabel(kind)}</dt><dd className="tabular-nums">{money(summary.byKind[kind])}</dd></div>
+          ))
+        ) : (
+          <>
+            <div className="flex justify-between"><dt>{FEE_LABEL.TAX_SERVICE}</dt><dd className="tabular-nums">{money(summary.taxServiceCents)}</dd></div>
+            <div className="flex justify-between"><dt>{FEE_LABEL.SHIPPING}</dt><dd className="tabular-nums">{money(summary.shippingCents)}</dd></div>
+            {summary.otherCents !== 0 && (
+              <div className="flex justify-between"><dt>Other Charges</dt><dd className="tabular-nums">{money(summary.otherCents)}</dd></div>
+            )}
+          </>
         )}
-        <div className="flex justify-between border-t border-line pt-2 text-lg font-bold"><dt>Total Amount</dt><dd className="tabular-nums">{money(summary.totalCents)}</dd></div>
+        {data.taxRatePpm > 0 && (
+          <>
+            <div className="flex justify-between border-t border-line pt-2"><dt>Subtotal</dt><dd className="tabular-nums">{money(data.subtotalCents)}</dd></div>
+            <div className="flex justify-between"><dt>Sales tax ({formatTaxRatePercent(data.taxRatePpm)}%)</dt><dd className="tabular-nums">{money(data.taxCents)}</dd></div>
+          </>
+        )}
+        <div className="flex justify-between border-t border-line pt-2 text-lg font-bold"><dt>{totalLabel(data)}</dt><dd className="tabular-nums">{money(data.totalCents)}</dd></div>
       </dl>
 
       <footer className="mt-8">
-        <p className="font-semibold">Thank you for your business!</p>
-        <p className="mt-3 text-xs text-ink-muted">{DISCLAIMERS.tax}</p>
+        {paymentSentence(data) && <p className="font-semibold">{paymentSentence(data)}</p>}
+        {closingLine(data) && <p className="mt-1 text-sm">{closingLine(data)}</p>}
+        {data.title === "Receipt" && <p className={paymentSentence(data) ? "mt-3 font-semibold" : "font-semibold"}>Thank you for your business!</p>}
+        {data.title !== "Refund receipt" && data.title !== "Void receipt" && <p className="mt-3 text-xs text-ink-muted">{DISCLAIMERS.tax}</p>}
       </footer>
     </article>
   );

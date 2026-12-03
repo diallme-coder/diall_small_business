@@ -5,13 +5,15 @@ import { AppointmentService, AppointmentStatus, Prisma, type AppointmentSource }
 import { z } from "zod";
 import { fail, fromZodError, ok, type ActionResult } from "@/lib/action-result";
 import { concurrentAppointments, findBookableSlot, openSlots, type BookedRange, type ScheduleContext, type Slot } from "@/lib/appointments";
-import { sendAppointmentEmail } from "@/lib/appointment-email";
+import { sendBookingConfirmation } from "@/lib/appointment-email";
+import { sendReviewRequest } from "@/lib/review-email";
 import { getCurrentUser, requireStaff, requireUser } from "@/lib/auth";
 import { APPOINTMENTS, BUSINESS, type Business } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
 import { bookableServices } from "@/lib/business-profile";
 import { dayBoundsUtc, formatBusinessDateTime, formatBusinessTime, isValidDateISO, todayISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
+import { emailConfigured } from "@/lib/email";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
 import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
 import { recordHitAndCheckLimit } from "@/lib/rate-limit";
@@ -236,19 +238,8 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   });
   revalidateAppointmentPages();
 
-  // The email is a courtesy: if it cannot go out, the appointment still stands and staff still call.
-  const now = new Date();
-  const confirmationSent = await sendAppointmentEmail(
-    "confirmation",
-    input.email,
-    { service: input.service, startsAt: slot.startsAt, name: input.name },
-    business,
-  ).catch(() => ({ sent: false as const, reason: "" }));
-  // Booked less than a reminder-lead ahead? That email already has the details, so the cron must not
-  // send a second one for the same appointment.
-  if (confirmationSent.sent && slot.startsAt.getTime() - now.getTime() <= APPOINTMENTS.reminderLeadHours * 3_600_000) {
-    await db.appointment.update({ where: { id: outcome.id }, data: { reminderSentAt: now } }).catch(() => undefined);
-  }
+  sendBookingConfirmation({ id: outcome.id, service: input.service, startsAt: slot.startsAt, email: input.email, name: input.name }, business);
+
   return confirmation;
 }
 
@@ -287,6 +278,9 @@ export async function updateAppointmentStatus(input: {
   await logInput(staff, "appointments", "appointment.status_changed", `Set an appointment to ${APPOINTMENT_STATUS[parsed.data.status].label}${parsed.data.staffNote ? " and added a note" : ""}`, { type: "appointment", id: parsed.data.id });
 
   revalidateAppointmentPages();
+  // The service happened: ask for a review once, after this answer. The marker on the appointment makes a
+  // second completion, or a retry, a no-op.
+  if (parsed.data.status === "COMPLETED") sendReviewRequest({ kind: "appointment", id: parsed.data.id });
   return ok(undefined, "Saved.");
 }
 
@@ -317,10 +311,14 @@ export async function createAppointmentForCustomer(input: {
   if (!parsed.success) return fromZodError(parsed.error);
   const data = parsed.data;
 
-  const slot = findBookableSlot(data.date, data.time, new Date(), scheduleOf(await getBusiness()), data.service, await bookingsOn(data.date));
+  const business = await getBusiness();
+  const slot = findBookableSlot(data.date, data.time, new Date(), scheduleOf(business), data.service, await bookingsOn(data.date));
   if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available." });
 
-  const customer = await db.customer.findFirst({ where: { id: data.customerId, deletedAt: null }, select: { id: true } });
+  const customer = await db.customer.findFirst({
+    where: { id: data.customerId, deletedAt: null },
+    select: { id: true, firstName: true, lastName: true, email: true },
+  });
   if (!customer) return fail("Please check the highlighted fields.", { customerId: "Customer not found." });
 
   const outcome = await createWithinCapacity({
@@ -337,5 +335,19 @@ export async function createAppointmentForCustomer(input: {
   await logInput(staff, "appointments", "appointment.created_by_staff", `Booked ${APPOINTMENT_SERVICE[data.service].label} for ${formatBusinessDateTime(slot.startsAt)}`, { type: "customer", id: customer.id });
 
   revalidateAppointmentPages();
-  return ok(undefined, "Appointment created.");
+  // The same written confirmation the website sends: the time, the address and what to bring. It is a
+  // confirmed booking, so its wording does not promise a call first. No address on file means staff
+  // confirm by phone, as the reminder does.
+  sendBookingConfirmation(
+    { id: outcome.id, service: data.service, startsAt: slot.startsAt, email: customer.email, name: `${customer.firstName} ${customer.lastName}`.trim(), confirmed: true },
+    business,
+  );
+  // Say which way it went: a missing address or an unconfigured mail service means nothing leaves, and the
+  // counter should not tell the customer to look out for an email that cannot arrive.
+  const emailed = !customer.email
+    ? "No confirmation was sent: this customer has no email on file."
+    : !emailConfigured()
+      ? "No confirmation was sent: the email service is not set up yet."
+      : `The confirmation is being sent to ${customer.email}.`;
+  return ok(undefined, `Appointment created. ${emailed}`);
 }

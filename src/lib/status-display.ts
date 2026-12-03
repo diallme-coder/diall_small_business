@@ -59,10 +59,11 @@ export const RETURN_STATUS: Record<ReturnStatus, StatusDisplay> = {
   REJECTED: { label: "Rejected, we will contact you", tone: "danger" },
 };
 
-export const RETURN_TYPE: Record<ReturnType, LabelDisplay> = {
-  INDIVIDUAL: { label: "Individual" },
-  BUSINESS: { label: "Business" },
-  ITIN_W7: { label: "ITIN (W-7)" },
+/** `label` is the short staff form; `title` is the customer card's wording, where a W-7 is an application. */
+export const RETURN_TYPE: Record<ReturnType, LabelDisplay & { title: string }> = {
+  INDIVIDUAL: { label: "Individual", title: "Individual return" },
+  BUSINESS: { label: "Business", title: "Business return" },
+  ITIN_W7: { label: "ITIN (W-7)", title: "ITIN (W-7) application" },
 };
 
 export const SHIPMENT_STATUS: Record<ShipmentStatus, StatusDisplay> = {
@@ -91,6 +92,7 @@ export const INVOICE_STATUS: Record<InvoiceStatus, StatusDisplay> = {
   OPEN: { label: "Open", tone: "warning" },
   PAID: { label: "Paid", tone: "success" },
   VOID: { label: "Void", tone: "neutral" },
+  REFUNDED: { label: "Refunded", tone: "neutral" },
 };
 
 export const PAYMENT_METHOD: Record<PaymentMethod, LabelDisplay> = {

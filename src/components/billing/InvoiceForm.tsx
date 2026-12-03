@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createInvoiceAction } from "@/app/actions/billing";
 import { Button, Card, Field, Input, Notice, Select } from "@/components/ui";
-import { FEE_LABEL, LINE_KINDS, summarize } from "@/lib/billing";
+import { FEE_LABEL, LINE_KINDS, formatTaxRatePercent, invoiceTotals, kindFeeLabel, parseTaxRatePercent, summarize, taxMarker } from "@/lib/billing";
 import { formatCents, parseDollarsToCents } from "@/lib/money";
 import { LINE_KIND } from "@/lib/status-display";
 import type { LineKind } from "@prisma/client";
@@ -35,6 +35,7 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
   const [settlement, setSettlement] = useState<Settlement>("SEND");
   const [drafts, setDrafts] = useState<Draft[]>([emptyDraft(1)]);
   const [nextKey, setNextKey] = useState(2);
+  const [taxRate, setTaxRate] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const matches = useMemo(() => {
@@ -45,8 +46,10 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
   }, [customers, search, customerId]);
 
   const parsed = drafts.map(parseDraft);
-  // Preview only: the server recomputes every total from the line items.
+  // Preview only: the server recomputes the rate and every total from the line items.
   const summary = summarize(parsed);
+  const ratePpm = parseTaxRatePercent(taxRate.trim() || "0");
+  const totals = ratePpm === null ? null : invoiceTotals(parsed, ratePpm);
 
   function updateDraft(key: number, patch: Partial<Draft>) {
     setDrafts((current) => current.map((d) => (d.key === key ? { ...d, ...patch } : d)));
@@ -56,6 +59,7 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
     if (!customerId) return "Choose a customer.";
     const bad = parsed.findIndex((p) => !p.description || p.quantity < 1 || p.unitAmountCents < 1);
     if (bad >= 0) return `Line ${bad + 1}: add a description, a whole-number quantity and a price above $0.00.`;
+    if (ratePpm === null) return "Enter a sales tax rate between 0 and 100, with up to three decimals.";
     return null;
   }
 
@@ -65,7 +69,7 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
     if (problem) return setError(problem);
     setError(null);
     startTransition(async () => {
-      const result = await createInvoiceAction({ customerId, settlement, items: parsed });
+      const result = await createInvoiceAction({ customerId, settlement, taxRatePercent: taxRate, items: parsed });
       if (result.ok) router.push(`/admin/billing/${result.data.id}`);
       else setError(result.error);
     });
@@ -95,7 +99,9 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
             <legend className="px-1 text-sm font-semibold text-ink-muted">Line {index + 1}</legend>
             <Field id={`kind-${draft.key}`} label="Type">
               <Select id={`kind-${draft.key}`} value={draft.kind} onChange={(e) => updateDraft(draft.key, { kind: e.target.value as LineKind })}>
-                {LINE_KINDS.map((kind) => <option key={kind} value={kind}>{LINE_KIND[kind].label}</option>)}
+                {LINE_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>{LINE_KIND[kind].label} ({taxMarker(kind).toLowerCase()})</option>
+                ))}
               </Select>
             </Field>
             <Field id={`description-${draft.key}`} label="Description" hint="NYC law: list each tax form and each service on its own line (e.g. Form 1040, Schedule C, E-file).">
@@ -127,18 +133,42 @@ export function InvoiceForm({ customers }: { customers: CustomerOption[] }) {
         </Button>
       </Card>
 
-      <Card>
-        <h2 className="mb-3 text-lg font-semibold">Totals</h2>
+      <Card className="space-y-4">
+        <h2 className="text-lg font-semibold">Totals</h2>
+        <Field
+          id="tax-rate"
+          label="Sales tax rate (%)"
+          hint="Printing is taxed; tax preparation, shipping, notary and other charges are not. Leave it empty for no tax."
+          error={ratePpm === null ? "Enter a rate between 0 and 100, with up to three decimals." : undefined}
+        >
+          <Input id="tax-rate" inputMode="decimal" placeholder="8.875" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} className="max-w-40" />
+        </Field>
         <dl className="max-w-sm space-y-1 text-sm" aria-live="polite">
           {LINE_KINDS.filter((kind) => kind === "TAX_SERVICE" || kind === "SHIPPING" || summary.byKind[kind] > 0).map((kind) => (
             <div key={kind} className="flex justify-between">
-              <dt>{FEE_LABEL[kind]}</dt>
+              <dt>{ratePpm !== null && ratePpm > 0 ? kindFeeLabel(kind) : FEE_LABEL[kind]}</dt>
               <dd className="tabular-nums">{formatCents(summary.byKind[kind])}</dd>
             </div>
           ))}
+          {ratePpm !== null && ratePpm > 0 && totals && (
+            <>
+              <div className="flex justify-between border-t border-line pt-2">
+                <dt>Subtotal</dt>
+                <dd className="tabular-nums">{formatCents(totals.subtotalCents)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Taxable amount</dt>
+                <dd className="tabular-nums">{formatCents(totals.taxableCents)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Sales tax ({formatTaxRatePercent(ratePpm)}%)</dt>
+                <dd className="tabular-nums">{formatCents(totals.taxCents)}</dd>
+              </div>
+            </>
+          )}
           <div className="flex justify-between border-t border-line pt-2 text-lg font-bold">
             <dt>Total</dt>
-            <dd className="tabular-nums">{formatCents(summary.totalCents)}</dd>
+            <dd className="tabular-nums">{formatCents(totals?.totalCents ?? summary.totalCents)}</dd>
           </div>
         </dl>
       </Card>

@@ -34,6 +34,14 @@ export const SECTION_LABELS = {
 } as const;
 export type SectionKey = keyof typeof SECTION_LABELS;
 
+/**
+ * The shape of the home page's header picture, shared by the hero frame and the appearance form's samples so
+ * staff see the crop visitors get. A picture of another shape is cropped: the image library stores no width or
+ * height, so a frame that followed each photo would have no height until the file loaded and would jump the
+ * hero. object-contain would keep the whole photo but leave bands inside the card.
+ */
+export const HEADER_IMAGE_ASPECT = "4 / 3";
+
 export const HERO_HEADLINE_DEFAULT = "Tax Preparation & Shipping Center";
 export const MAX_HEADLINE = 80;
 export const MAX_TAGLINE = 160;

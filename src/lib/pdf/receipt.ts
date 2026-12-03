@@ -5,7 +5,7 @@ import type { Business } from "../business-profile";
 /** Who issues the receipt: the saved business details. */
 export type ReceiptIssuer = Pick<Business, "name" | "fullAddress" | "phone">;
 import { DISCLAIMERS } from "../disclaimers";
-import { FEE_LABEL, detailRows, type ReceiptData } from "../billing";
+import { FEE_LABEL, LINE_KINDS, closingLine, detailRows, formatTaxRatePercent, kindFeeLabel, paymentSentence, totalLabel, type ReceiptData } from "../billing";
 import { formatCents } from "../money";
 import { toWinAnsi, wrapText } from "./text";
 
@@ -134,22 +134,37 @@ function drawTotals(w: Writer, data: ReceiptData) {
     w.skip((opts.size ?? 10) + 6);
   };
 
-  row(FEE_LABEL.TAX_SERVICE, summary.taxServiceCents);
-  row(FEE_LABEL.SHIPPING, summary.shippingCents);
-  if (summary.otherCents > 0) row("Other Charges", summary.otherCents);
+  if (data.taxRatePpm > 0) {
+    // One row per kind on a taxed invoice, so the taxable marker is visible beside the line it applies to.
+    for (const kind of LINE_KINDS) {
+      if (kind === "TAX_SERVICE" || kind === "SHIPPING" || summary.byKind[kind] !== 0) row(kindFeeLabel(kind), summary.byKind[kind]);
+    }
+    row("Subtotal", data.subtotalCents);
+    row(`Sales tax (${formatTaxRatePercent(data.taxRatePpm)}%)`, data.taxCents);
+  } else {
+    row(FEE_LABEL.TAX_SERVICE, summary.taxServiceCents);
+    row(FEE_LABEL.SHIPPING, summary.shippingCents);
+    if (summary.otherCents !== 0) row("Other Charges", summary.otherCents);
+  }
   w.rule();
   w.skip(8);
-  row("Total Amount", summary.totalCents, { bold: true, size: 13 });
+  row(totalLabel(data), data.totalCents, { bold: true, size: 13 });
   w.skip(10);
 }
 
 function drawFooter(w: Writer, data: ReceiptData) {
+  const reversal = data.title === "Refund receipt" || data.title === "Void receipt";
   w.ensureSpace(90);
-  if (data.paymentLabel) w.paragraph(`Paid: ${data.paymentLabel}.`, 10, INK);
+  const payment = paymentSentence(data);
+  if (payment) w.paragraph(payment, 10, INK);
+  const closing = closingLine(data);
+  if (closing) w.paragraph(closing, 9);
   w.skip(6);
-  w.paragraph("Thank you for your business!", 12, INK, 18);
-  w.skip(8);
-  w.paragraph(DISCLAIMERS.tax, 7.5);
+  if (!reversal) {
+    w.paragraph("Thank you for your business!", 12, INK, 18);
+    w.skip(8);
+    w.paragraph(DISCLAIMERS.tax, 7.5);
+  }
 }
 
 export async function renderReceiptPdf(data: ReceiptData, issuer: ReceiptIssuer): Promise<Uint8Array> {

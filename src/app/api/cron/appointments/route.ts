@@ -2,9 +2,9 @@ import { logActivity } from "@/lib/activity";
 import { sendAppointmentEmail } from "@/lib/appointment-email";
 import { APPOINTMENTS } from "@/lib/business";
 import { getBusiness } from "@/lib/business-settings";
+import { cronRefusal } from "@/lib/cron-auth";
 import { db } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
-import { jsonError } from "@/lib/http";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +17,8 @@ const LEAD_MS = APPOINTMENTS.reminderLeadHours * 60 * 60 * 1000;
  * so the next run tries again. Protected by CRON_SECRET, which Vercel sends with each run.
  */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return jsonError(503, "CRON_SECRET is not set.");
-  if (request.headers.get("authorization") !== `Bearer ${secret}`) return jsonError(401, "Not allowed.");
+  const refusal = cronRefusal(request);
+  if (refusal) return refusal;
 
   const now = new Date();
   const due = await db.appointment.findMany({

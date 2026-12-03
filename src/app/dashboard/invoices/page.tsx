@@ -10,18 +10,25 @@ import { formatCents } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
+/** The customer-facing name of a receipt file: the payment, or the reversal a refund or void issued. */
+function receiptLabel(kind: "PAYMENT" | "REVERSAL", status: "OPEN" | "PAID" | "VOID" | "REFUNDED"): string {
+  if (kind === "PAYMENT") return "Download receipt (PDF)";
+  return status === "VOID" ? "Void receipt (PDF)" : "Refund receipt (PDF)";
+}
+
 export default async function InvoicesPage({ searchParams }: { searchParams: Promise<{ paid?: string | string[] }> }) {
   const user = await requireUser();
   const { paid } = await searchParams;
   const returnedSession = (Array.isArray(paid) ? paid[0] : paid) ?? null;
 
   const invoices = await db.invoice.findMany({
-    where: { customerId: user.customerId, status: { in: ["OPEN", "PAID"] } },
-    include: { receipt: { select: { id: true, number: true } } },
+    where: { customerId: user.customerId, status: { in: ["OPEN", "PAID", "REFUNDED"] } },
+    include: { receipts: { select: { id: true, kind: true }, orderBy: { issuedAt: "asc" } } },
     orderBy: { createdAt: "desc" },
   });
   const open = invoices.filter((i) => i.status === "OPEN");
   const settled = invoices.filter((i) => i.status === "PAID");
+  const refunded = invoices.filter((i) => i.status === "REFUNDED");
 
   // Only trust the banner when the session belongs to one of this customer's invoices.
   const returnedInvoice = returnedSession ? invoices.find((i) => i.stripeCheckoutSessionId === returnedSession) : undefined;
@@ -81,9 +88,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {invoice.receipt && (
-                      <ButtonLink href={`/api/receipts/${invoice.receipt.id}`} variant="secondary" size="sm" prefetch={false}>Download receipt (PDF)</ButtonLink>
-                    )}
+                    {invoice.receipts.map((receipt) => (
+                      <ButtonLink key={receipt.id} href={`/api/receipts/${receipt.id}`} variant="secondary" size="sm" prefetch={false}>
+                        {receiptLabel(receipt.kind, invoice.status)}
+                      </ButtonLink>
+                    ))}
                     <ButtonLink href={`/dashboard/invoices/${invoice.id}`} variant="ghost" size="sm">View / print</ButtonLink>
                   </div>
                 </Card>
@@ -92,6 +101,34 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           </ul>
         )}
       </section>
+
+      {refunded.length > 0 && (
+        <section aria-labelledby="refunded-heading" className="mt-10">
+          <h2 id="refunded-heading" className="mb-3 text-xl font-semibold">Refunded invoices</h2>
+          <ul className="space-y-3">
+            {refunded.map((invoice) => (
+              <li key={invoice.id}>
+                <Card className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="font-semibold">{invoice.number} <StatusBadge status={invoice.status} /></p>
+                    <p className="text-sm text-ink-muted">
+                      Refunded {invoice.paidAt ? formatBusinessDate(invoice.paidAt) : ""} - {formatCents(invoice.totalCents, invoice.currency)}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {invoice.receipts.map((receipt) => (
+                      <ButtonLink key={receipt.id} href={`/api/receipts/${receipt.id}`} variant="secondary" size="sm" prefetch={false}>
+                        {receiptLabel(receipt.kind, invoice.status)}
+                      </ButtonLink>
+                    ))}
+                    <ButtonLink href={`/dashboard/invoices/${invoice.id}`} variant="ghost" size="sm">View / print</ButtonLink>
+                  </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   );
 }

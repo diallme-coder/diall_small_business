@@ -121,6 +121,15 @@ export function nextOpenDate(fromISO: string, now: Date, schedule: ScheduleConte
   return null;
 }
 
+/**
+ * True when the appointment starts inside the reminder lead. The confirmation that was just sent already
+ * carries the time, address and checklist, so the day-before cron must not send a second email for that
+ * booking.
+ */
+export function confirmationCoversReminder(startsAt: Date, now: Date): boolean {
+  return startsAt.getTime() - now.getTime() <= APPOINTMENTS.reminderLeadHours * 3_600_000;
+}
+
 /** The bookable slot starting at `time` on that date, or null if the business does not offer it. */
 export function findBookableSlot(
   dateISO: string,

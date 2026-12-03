@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { Badge, Card, EmptyState, PageHeader, TableWrap } from "@/components/ui";
+import { Badge, EmptyState, PageHeader, TableWrap } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { formatBusinessDate } from "@/lib/business-time";
-import { DOCUMENT_CATEGORY, DOCUMENT_STATUS, RETURN_TYPE } from "@/lib/status-display";
+import { DOCUMENT_CATEGORY, DOCUMENT_STATUS } from "@/lib/status-display";
 import { UploadPortal } from "@/components/documents/UploadPortal";
 import { DeleteDocumentButton } from "@/components/documents/DeleteDocumentButton";
-import { TaxReturnTimeline } from "@/components/documents/TaxReturnTimeline";
+import { TaxReturnStatusCard } from "@/components/documents/TaxReturnStatusCard";
 
 export const metadata: Metadata = { title: "My documents" };
 export const dynamic = "force-dynamic";
@@ -22,7 +22,8 @@ export default async function DocumentsPage() {
     db.taxReturn.findMany({
       where: { customerId: user.customerId },
       orderBy: [{ taxYear: "desc" }, { createdAt: "desc" }],
-      select: { id: true, taxYear: true, returnType: true, status: true },
+      // No staff note here: the customer card shows the status only.
+      select: { id: true, taxYear: true, returnType: true, status: true, filedAt: true },
     }),
   ]);
 
@@ -41,10 +42,7 @@ export default async function DocumentsPage() {
           <EmptyState title="No tax return started yet">Once the office opens your return, you will see its progress here.</EmptyState>
         ) : (
           taxReturns.map((r) => (
-            <Card key={r.id} className="space-y-3">
-              <p className="font-semibold text-ink">{r.taxYear} · {RETURN_TYPE[r.returnType].label} return</p>
-              <TaxReturnTimeline status={r.status} />
-            </Card>
+            <TaxReturnStatusCard key={r.id} taxYear={r.taxYear} returnType={r.returnType} status={r.status} filedAt={r.filedAt} />
           ))
         )}
       </section>

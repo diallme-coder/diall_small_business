@@ -15,6 +15,8 @@ export type AppointmentMessageInput = {
   startsAt: Date;
   /** The name the customer booked with. Only the first word is used, for the greeting. */
   name: string;
+  /** A counter booking is already agreed with the customer, so its confirmation does not promise a call. */
+  confirmed?: boolean;
 };
 
 export type AppointmentMessage = { subject: string; text: string; html: string };
@@ -33,7 +35,9 @@ export function appointmentMessage(input: AppointmentMessageInput, business: Bus
   const greeting = `Hi ${firstNameOf(input.name)},`;
   const intro =
     input.kind === "confirmation"
-      ? "Your appointment is booked. We will call you to confirm the time; until then it is held for you."
+      ? input.confirmed
+        ? "Your appointment is booked and confirmed. Here is everything you need to bring."
+        : "Your appointment is booked. We will call you to confirm the time; until then it is held for you."
       : "Your appointment is coming up. Here are the details again.";
   const change = `Need to change or cancel? Call ${business.phone}.`;
   const footer = `${business.name} · ${business.phone} · ${business.email}`;

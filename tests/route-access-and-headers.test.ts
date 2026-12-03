@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import nextConfig from "../next.config";
-import { PROTECTED_PATHS, SELF_GUARDED_PATHS, isProtectedPath } from "../src/lib/route-access";
+import { PROTECTED_PATHS, SELF_GUARDED_ROUTES, isProtectedPath } from "../src/lib/route-access";
 
 const under = (path: string, prefixes: ReadonlyArray<string>) => prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 
@@ -39,15 +39,21 @@ test("the public site and the self-guarded APIs are not stopped by middleware", 
   assert.equal(isProtectedPath("/api/documents-export"), false);
 });
 
-test("every API route is either protected by middleware or guards itself", () => {
+test("every API route is either protected by middleware or listed as self-guarded", () => {
   const routes = apiRoutePaths();
   assert.ok(routes.length > 20, `expected to find the API routes, found ${routes.length}`);
+  // Route by route, not by prefix: a new file under /api/chat or /api/workplace must be listed with its
+  // own guard before this passes. tests/self-guarded-routes.test.ts then proves the guard is really there.
+  const selfGuarded = new Set(SELF_GUARDED_ROUTES.map((entry) => entry.path));
 
   for (const route of routes) {
     const protectedByMiddleware = under(route, PROTECTED_PATHS);
-    const guardsItself = under(route, SELF_GUARDED_PATHS);
-    assert.ok(protectedByMiddleware || guardsItself, `${route} is neither protected nor listed as self-guarded`);
-    assert.ok(!(protectedByMiddleware && guardsItself), `${route} is in both lists`);
+    assert.ok(protectedByMiddleware || selfGuarded.has(route), `${route} is neither protected nor listed as self-guarded`);
+    assert.ok(!(protectedByMiddleware && selfGuarded.has(route)), `${route} is in both lists`);
+  }
+
+  for (const path of selfGuarded) {
+    assert.ok(routes.includes(path), `${path} is listed as self-guarded but no route file exports it`);
   }
 });
 
