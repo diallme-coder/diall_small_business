@@ -32,6 +32,7 @@ test("phone numbers are normalized to E.164, with bare US numbers getting +1", (
   assert.equal(normalizePhone("+45 32 12 34 56"), "+4532123456", "an explicit country code is not replaced with +1");
   assert.equal(normalizePhone("+33 1 42 68 53 00"), "+33142685300");
   assert.equal(normalizePhone("0045 32 12 34 56"), "+4532123456", "00 makes the country code explicit too");
+  assert.equal(normalizePhone("(+45) 32 12 34 56"), "+4532123456", "a + inside parentheses still states the country");
 });
 
 test("a number that cannot be dialled safely is refused instead of guessed at", () => {

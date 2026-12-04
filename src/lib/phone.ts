@@ -4,8 +4,8 @@ export type PhoneChannel = "sms" | "whatsapp";
 
 /**
  * E.164 form, or null when the number cannot be dialled safely. A bare 10-digit number is taken as US,
- * as the rest of the site does; a leading + or 00 means the country code is explicit, even when the
- * digits happen to total ten. Numbers that start with a local trunk zero (for example 07123…) are
+ * as the rest of the site does; a + anywhere or a leading 00 means the country code is explicit, even
+ * when the digits happen to total ten. Numbers that start with a local trunk zero (for example 07123…) are
  * refused rather than guessed at, because the country cannot be recovered from them.
  */
 export function normalizePhone(raw: string | null | undefined): string | null {
@@ -16,9 +16,9 @@ export function normalizePhone(raw: string | null | undefined): string | null {
   // dropping characters and producing a different number.
   if (!/^[+\d\s().-]+$/.test(trimmed)) return null;
   const digits = trimmed.replace(/\D/g, "");
-  // Do not add a US prefix to a number that already states its country with a leading + or 00; a
+  // Do not add a US prefix to a number that already states its country with a + or a leading 00; a
   // ten-digit Danish number such as +45 32 12 34 56 must stay Danish, not become +1 45 32 12 34 56.
-  const explicitCountryCode = trimmed.startsWith("+") || trimmed.startsWith("00");
+  const explicitCountryCode = trimmed.includes("+") || trimmed.startsWith("00");
   // 00 is the international access prefix in much of the world; strip it before the country code.
   const local = trimmed.startsWith("00") ? digits.slice(2) : digits;
   if (!local || local.startsWith("0")) return null;
