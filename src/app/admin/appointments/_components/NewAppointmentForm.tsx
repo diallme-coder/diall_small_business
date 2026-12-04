@@ -8,13 +8,20 @@ import { useAvailableSlots } from "@/components/booking/useAvailableSlots";
 import { BUSINESS } from "@/lib/business";
 import { APPOINTMENT_SERVICE } from "@/lib/status-display";
 
-type Customer = { id: string; label: string };
+type Customer = { id: string; label: string; email: string | null };
 
 export function NewAppointmentForm({ customers, defaultDate }: { customers: Customer[]; defaultDate: string }) {
+  const [customerId, setCustomerId] = useState("");
+  const [email, setEmail] = useState("");
   const [service, setService] = useState("TAX_FILING");
   const [date, setDate] = useState(defaultDate);
   const { pending, result, run } = useActionRunner(createAppointmentForCustomer);
   const { slots, isLoading } = useAvailableSlots(date, service);
+
+  function chooseCustomer(id: string) {
+    setCustomerId(id);
+    setEmail(customers.find((customer) => customer.id === id)?.email ?? "");
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,13 +30,18 @@ export function NewAppointmentForm({ customers, defaultDate }: { customers: Cust
     run(
       {
         customerId: values.customerId ?? "",
+        email: values.email ?? "",
         service: values.service ?? "",
         date,
         time: values.time ?? "",
         language: values.language ?? "",
         notes: values.notes ?? "",
       },
-      () => form.reset(),
+      () => {
+        form.reset();
+        setCustomerId("");
+        setEmail("");
+      },
     );
   }
 
@@ -41,12 +53,15 @@ export function NewAppointmentForm({ customers, defaultDate }: { customers: Cust
           <ActionNotice result={result} />
         </div>
         <Field id="new-customer" label="Customer" required error={fieldError(result, "customerId")}>
-          <Select id="new-customer" name="customerId" required defaultValue="">
+          <Select id="new-customer" name="customerId" required value={customerId} onChange={(e) => chooseCustomer(e.target.value)}>
             <option value="" disabled>Choose a customer</option>
             {customers.map((c) => (
               <option key={c.id} value={c.id}>{c.label}</option>
             ))}
           </Select>
+        </Field>
+        <Field id="new-email" label="Email" required error={fieldError(result, "email")} hint="The confirmation is sent here.">
+          <Input id="new-email" name="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} />
         </Field>
         <Field id="new-service" label="Service" required error={fieldError(result, "service")}>
           <Select id="new-service" name="service" required value={service} onChange={(e) => setService(e.target.value)}>

@@ -55,7 +55,7 @@ export default async function AdminAppointmentsPage({
     }),
     db.customer.findMany({
       where: { deletedAt: null },
-      select: { id: true, firstName: true, lastName: true, phone: true },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       take: CUSTOMER_PICKER_LIMIT,
     }),
@@ -138,6 +138,7 @@ export default async function AdminAppointmentsPage({
         customers={customers.map((c) => ({
           id: c.id,
           label: `${c.lastName}, ${c.firstName}${c.phone ? ` (${c.phone})` : ""}`,
+          email: c.email,
         }))}
       />
     </div>

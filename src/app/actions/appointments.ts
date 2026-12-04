@@ -49,6 +49,8 @@ const bookingSchema = z.object({
 
 const staffBookingSchema = z.object({
   customerId: z.string().min(1, "Choose a customer."),
+  // The public form collects a destination; the counter form starts with the customer's address on file.
+  email: email.optional().or(z.literal("")).transform((value) => value || undefined),
   service: serviceField,
   date: dateField,
   time: timeField,
@@ -300,6 +302,7 @@ export async function confirmGuestMatch(appointmentId: string): Promise<ActionRe
 
 export async function createAppointmentForCustomer(input: {
   customerId: string;
+  email?: string;
   service: string;
   date: string;
   time: string;
@@ -321,6 +324,9 @@ export async function createAppointmentForCustomer(input: {
   });
   if (!customer) return fail("Please check the highlighted fields.", { customerId: "Customer not found." });
 
+  const confirmationEmail = data.email ?? customer.email;
+  if (!confirmationEmail) return fail("Please check the highlighted fields.", { email: "Add an email address so the customer gets a confirmation." });
+
   const outcome = await createWithinCapacity({
     customerId: customer.id,
     source: "STAFF",
@@ -339,15 +345,15 @@ export async function createAppointmentForCustomer(input: {
   // confirmed booking, so its wording does not promise a call first. No address on file means staff
   // confirm by phone, as the reminder does.
   sendBookingConfirmation(
-    { id: outcome.id, service: data.service, startsAt: slot.startsAt, email: customer.email, name: `${customer.firstName} ${customer.lastName}`.trim(), confirmed: true },
+    { id: outcome.id, service: data.service, startsAt: slot.startsAt, email: confirmationEmail, name: `${customer.firstName} ${customer.lastName}`.trim(), confirmed: true },
     business,
   );
   // Say which way it went: a missing address or an unconfigured mail service means nothing leaves, and the
   // counter should not tell the customer to look out for an email that cannot arrive.
-  const emailed = !customer.email
+  const emailed = !confirmationEmail
     ? "No confirmation was sent: this customer has no email on file."
     : !emailConfigured()
       ? "No confirmation was sent: the email service is not set up yet."
-      : `The confirmation is being sent to ${customer.email}.`;
+      : `The confirmation is being sent to ${confirmationEmail}.`;
   return ok(undefined, `Appointment created. ${emailed}`);
 }
