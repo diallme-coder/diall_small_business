@@ -60,6 +60,7 @@ export const SELF_GUARDED_ROUTES: ReadonlyArray<SelfGuardedRoute> = [
   { path: "/api/images/[id]", guard: "getCurrentUser" },
   { path: "/api/images/[id]/confirm", guard: "getCurrentUser" },
   { path: "/api/images/upload-url", guard: "apiUser" },
+  { path: "/api/invoices/[id]", guard: "apiUser" },
   { path: "/api/stripe/webhook", guard: "constructEvent" },
   { path: "/api/workplace/forms/[id]", guard: "getStaffForApi" },
   { path: "/api/workplace/templates/[id]/confirm", guard: "getStaffForApi" },
