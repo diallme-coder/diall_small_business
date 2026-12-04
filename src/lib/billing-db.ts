@@ -70,6 +70,9 @@ export async function settleInvoice(tx: Tx, { invoiceId, method, stripePaymentIn
       paymentMethod: method,
       cardSummary: cardSummary ?? null,
       issuedAt: now,
+      // Queued in the same transaction as the payment, so a request that dies before it can schedule the
+      // after() callback is still found by the hourly receipt retry.
+      emailQueuedAt: now,
     },
   });
 }
@@ -126,6 +129,9 @@ export async function reverseInvoicePayment(
       paymentMethod: method ?? invoice.paymentMethod ?? original.paymentMethod,
       cardSummary: original.cardSummary,
       issuedAt: now,
+      // Durable outbox marker: a crash between the reversal commit and queueAutomaticReceiptEmail must not
+      // strand the refund receipt.
+      emailQueuedAt: now,
     },
   });
 }

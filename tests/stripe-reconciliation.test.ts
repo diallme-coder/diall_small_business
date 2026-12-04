@@ -2,7 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { billingIssueMessage } from "../src/lib/billing-alert-message";
 import { DEFAULT_PROFILE, deriveBusiness } from "../src/lib/business-profile";
-import { disputeDisposition, disputeStatusLabel, refundDisposition } from "../src/lib/stripe-reconciliation";
+import {
+  disputeDisposition,
+  disputeStatusLabel,
+  metadataFallbackMatchesPayment,
+  refundDisposition,
+} from "../src/lib/stripe-reconciliation";
 
 const BUSINESS = deriveBusiness(DEFAULT_PROFILE);
 
@@ -11,6 +16,33 @@ test("a Stripe charge is only fully refunded when its whole total went back", ()
   assert.equal(refundDisposition({ amountRefunded: 10_000, chargeRefunded: false, invoiceTotalCents: 10_000 }), "full");
   assert.equal(refundDisposition({ amountRefunded: 4_000, chargeRefunded: true, invoiceTotalCents: 10_000 }), "full");
   assert.equal(refundDisposition({ amountRefunded: 0, chargeRefunded: false, invoiceTotalCents: 10_000 }), "none");
+});
+
+test("metadata matches a payment only while the invoice is open or carries the same intent", () => {
+  assert.equal(
+    metadataFallbackMatchesPayment({ status: "OPEN", stripePaymentIntentId: null }, "pi_online"),
+    true,
+    "an early refund can wait for an open invoice to settle",
+  );
+  assert.equal(
+    metadataFallbackMatchesPayment({ status: "OPEN", stripePaymentIntentId: null }, null),
+    true,
+    "a refund or dispute without an intent can still wait for settlement",
+  );
+  assert.equal(
+    metadataFallbackMatchesPayment({ status: "PAID", stripePaymentIntentId: null }, "pi_stray"),
+    false,
+    "a stray online charge must not reverse an in-store payment",
+  );
+  assert.equal(
+    metadataFallbackMatchesPayment({ status: "PAID", stripePaymentIntentId: "pi_original" }, "pi_stray"),
+    false,
+    "an invoice paid by another intent does not match",
+  );
+  assert.equal(
+    metadataFallbackMatchesPayment({ status: "PAID", stripePaymentIntentId: "pi_original" }, "pi_original"),
+    true,
+  );
 });
 
 test("a dispute stays open through review, closes as won in the business's favour, or loses all or part", () => {

@@ -9,7 +9,7 @@ import { customerDisplayName } from "./customers";
 import { db } from "./db";
 import { formatCents } from "./money";
 import { INVOICE_STATUS } from "./status-display";
-import { disputeDisposition, disputeStatusLabel, refundDisposition } from "./stripe-reconciliation";
+import { disputeDisposition, disputeStatusLabel, metadataFallbackMatchesPayment, refundDisposition } from "./stripe-reconciliation";
 import { stripe } from "./stripe";
 
 type InvoiceWithCustomer = Prisma.InvoiceGetPayload<{ include: { customer: true } }>;
@@ -33,13 +33,20 @@ const idOf = (value: string | { id: string } | null | undefined): string | null 
 
 const isDisputeEvent = (type: string): boolean => DISPUTE_EVENTS.has(type);
 
-/** The invoice a Stripe payment belongs to, by payment intent first and the metadata id as a fallback. */
+/**
+ * The invoice a Stripe payment belongs to, by payment intent first and the metadata id as a fallback. The
+ * fallback is deliberately narrow: metadata alone cannot prove which payment a refund belongs to, so it only
+ * covers an invoice still waiting to be settled. Once an invoice is paid, the intent must match or a stray
+ * online charge could reverse an in-store payment.
+ */
 async function findInvoiceForPayment(paymentIntentId: string | null, invoiceId: string | null): Promise<InvoiceWithCustomer | null> {
   if (paymentIntentId) {
     const byIntent = await db.invoice.findUnique({ where: { stripePaymentIntentId: paymentIntentId }, include: { customer: true } });
     if (byIntent) return byIntent;
   }
-  return invoiceId ? db.invoice.findUnique({ where: { id: invoiceId }, include: { customer: true } }) : null;
+  if (!invoiceId) return null;
+  const byMetadata = await db.invoice.findUnique({ where: { id: invoiceId }, include: { customer: true } });
+  return byMetadata && metadataFallbackMatchesPayment(byMetadata, paymentIntentId) ? byMetadata : null;
 }
 
 async function claimEvent(tx: Prisma.TransactionClient, event: Stripe.Event): Promise<boolean> {

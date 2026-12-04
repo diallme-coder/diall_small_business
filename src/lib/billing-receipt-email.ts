@@ -12,9 +12,9 @@ const MAX_ATTEMPTS = 5;
 const CRON_BATCH = 50;
 
 /**
- * Marks a receipt for automatic email and schedules the first attempt after the request answers. The queue
- * marker is durable before the callback is scheduled, so a request that ends before after() runs is still
- * picked up by the cron fallback. For a receipt that was already emailed, this does nothing.
+ * Schedules the first attempt after the request answers. The receipt is created with its queue marker in the
+ * same transaction as the payment or reversal, so even a request that dies before this function runs is
+ * still picked up by the cron fallback. For a receipt that was already emailed, this does nothing.
  */
 export async function queueAutomaticReceiptEmail(receiptId: string): Promise<void> {
   try {
@@ -23,7 +23,8 @@ export async function queueAutomaticReceiptEmail(receiptId: string): Promise<voi
       data: { emailQueuedAt: new Date(), emailFailedAt: null, emailAttempts: 0 },
     });
   } catch (error) {
-    // The after() attempt below can still send it; only the cron fallback is lost.
+    // The durable marker from receipt creation still lets the cron retry it; the after() attempt below can
+    // send it sooner.
     console.error("Receipt email: could not mark the receipt as queued", error instanceof Error ? error.message : error);
   }
 

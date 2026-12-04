@@ -1,6 +1,20 @@
 // Pure decisions for Stripe refunds and disputes: no database, no Stripe client, so the edge cases can be
 // tested without a payment account.
 
+/**
+ * Whether the invoice id in Stripe metadata can identify a payment when the payment-intent lookup missed.
+ * An invoice already carrying a different intent, or one paid without Stripe, is not a match: a stray online
+ * charge must never reverse an in-store payment. An open invoice is still waiting for its payment, so a
+ * refund or dispute that arrived early can be held for it and replayed after settlement.
+ */
+export function metadataFallbackMatchesPayment(
+  invoice: { status: string; stripePaymentIntentId: string | null },
+  paymentIntentId: string | null,
+): boolean {
+  if (invoice.stripePaymentIntentId) return invoice.stripePaymentIntentId === paymentIntentId;
+  return invoice.status === "OPEN";
+}
+
 export type RefundDisposition = "none" | "partial" | "full";
 
 /**
