@@ -66,6 +66,11 @@ export const CTA_EVENTS = [
   { name: "cta.menu.book", label: "Mobile menu: Book an appointment" },
 ] as const;
 
+// Before surface tracking, taps were counted under these names. New writes are refused (they are not in
+// isTrackedName), but existing rows must stay visible; they cannot honestly be split into a surface.
+const LEGACY_CTA_NAMES = new Set(["cta.book", "cta.call", "cta.whatsapp"]);
+const LEGACY_CTA = { name: "cta.legacy", label: "Button taps from before surface tracking" } as const;
+
 export type FunnelStartEvent = (typeof FUNNEL_START_EVENTS)[number];
 export type FunnelEvent = (typeof FUNNEL_EVENTS)[number]["name"];
 export type FunnelFailureEvent = (typeof FUNNEL_FAILURE_EVENTS)[number]["name"];
@@ -315,14 +320,17 @@ export type AnalyticsSummary = {
   days: Array<{ day: string; views: number; events: number }>;
 };
 
-/** Totals for the admin report. Rows whose name this version no longer counts are left out. */
+/** Totals for the admin report. Rows whose name this version no longer counts are left out, except the
+ * pre-surface CTA names, which are combined so historical taps do not disappear. */
 export function summarizeCounters(rows: readonly CounterRow[]): AnalyticsSummary {
   const totals = new Map<string, number>();
   const byDay = new Map<string, { views: number; events: number }>();
 
   for (const row of rows) {
-    if (!isTrackedName(row.name)) continue;
-    totals.set(row.name, (totals.get(row.name) ?? 0) + row.count);
+    const legacyCta = LEGACY_CTA_NAMES.has(row.name);
+    if (!isTrackedName(row.name) && !legacyCta) continue;
+    const name = legacyCta ? LEGACY_CTA.name : row.name;
+    totals.set(name, (totals.get(name) ?? 0) + row.count);
     const day = byDay.get(row.day) ?? { views: 0, events: 0 };
     if (PAGE_VIEW_NAMES.has(row.name)) day.views += row.count;
     else day.events += row.count;
@@ -335,7 +343,10 @@ export function summarizeCounters(rows: readonly CounterRow[]): AnalyticsSummary
   return {
     total: [...totals.values()].reduce((sum, n) => sum + n, 0),
     pages: TRACKED_PAGES.map((page) => ({ ...page, count: count(page.name) })),
-    buttonTaps: CTA_EVENTS.map((event) => ({ name: event.name, label: event.label, count: count(event.name) })),
+    buttonTaps: [
+      ...CTA_EVENTS.map((event) => ({ name: event.name, label: event.label, count: count(event.name) })),
+      ...(count(LEGACY_CTA.name) > 0 ? [{ ...LEGACY_CTA, count: count(LEGACY_CTA.name) }] : []),
+    ],
     funnels: FUNNELS.map((funnel) => {
       const entryCount = count(funnel.entry);
       const actions = funnel.actions.map((name, index) => {

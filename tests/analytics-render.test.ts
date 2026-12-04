@@ -142,7 +142,7 @@ test("the button-tap table names the surface and keeps each count separate", () 
   for (const column of ["Button", "Taps"]) {
     assert.match(html, new RegExp(`<th[^>]*scope="col"[^>]*>${column}</th>`), column);
   }
-  assert.match(html, /<caption class="sr-only">Button taps by surface in the last 30 days<\/caption>/);
+  assert.match(html, /<caption class="sr-only">Button taps in the last 30 days, with older taps combined<\/caption>/);
   assert.equal((html.match(/scope="row"/g) ?? []).length, 6, "one row per fixed CTA");
   for (const [label, count] of [
     ["Header: Book an appointment", "2"],

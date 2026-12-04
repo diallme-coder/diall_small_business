@@ -53,6 +53,27 @@ test("button taps are counted as events, never as page views", () => {
   for (const event of CTA_EVENTS) assert.equal(funnelNames.includes(event.name), false, event.name);
 });
 
+test("pre-surface button taps stay visible as one combined legacy total", () => {
+  const summary = summarizeCounters([
+    { day: "2026-12-03", name: "cta.book", count: 2 },
+    { day: "2026-12-03", name: "cta.call", count: 3 },
+    { day: "2026-12-03", name: "cta.whatsapp", count: 4 },
+    { day: "2026-12-03", name: "cta.header.book", count: 5 },
+  ]);
+
+  assert.deepEqual(summary.buttonTaps.find((event) => event.name === "cta.legacy"), {
+    name: "cta.legacy",
+    label: "Button taps from before surface tracking",
+    count: 9,
+  });
+  assert.equal(summary.buttonTaps.length, CTA_EVENTS.length + 1);
+  assert.equal(summary.total, 14, "the legacy taps still count toward the report total");
+  assert.deepEqual(summary.days, [{ day: "2026-12-03", views: 0, events: 14 }]);
+  for (const old of ["cta.book", "cta.call", "cta.whatsapp"]) {
+    assert.equal(isTrackedName(old), false, `${old} is readable history, not a writable event`);
+  }
+});
+
 test("the CTA list keeps each surface's fixed names", () => {
   assert.deepEqual(
     CTA_EVENTS.map((event) => event.name),
