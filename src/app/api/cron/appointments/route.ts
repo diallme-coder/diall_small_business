@@ -33,6 +33,7 @@ export async function GET(request: Request) {
       id: true,
       service: true,
       startsAt: true,
+      language: true,
       customer: { select: { email: true, firstName: true } },
     },
     orderBy: { startsAt: "asc" },
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
     const outcome = await sendAppointmentEmail(
       "reminder",
       to,
-      { service: appointment.service, startsAt: appointment.startsAt, name: appointment.customer.firstName ?? "" },
+      { service: appointment.service, startsAt: appointment.startsAt, name: appointment.customer.firstName ?? "", language: appointment.language },
       business,
     );
 

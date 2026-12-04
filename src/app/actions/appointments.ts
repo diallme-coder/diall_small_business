@@ -240,7 +240,10 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
   });
   revalidateAppointmentPages();
 
-  sendBookingConfirmation({ id: outcome.id, service: input.service, startsAt: slot.startsAt, email: input.email, name: input.name }, business);
+  sendBookingConfirmation(
+    { id: outcome.id, service: input.service, startsAt: slot.startsAt, email: input.email, name: input.name, language: input.language },
+    business,
+  );
 
   return confirmation;
 }
@@ -345,7 +348,7 @@ export async function createAppointmentForCustomer(input: {
   // confirmed booking, so its wording does not promise a call first. No address on file means staff
   // confirm by phone, as the reminder does.
   sendBookingConfirmation(
-    { id: outcome.id, service: data.service, startsAt: slot.startsAt, email: confirmationEmail, name: `${customer.firstName} ${customer.lastName}`.trim(), confirmed: true },
+    { id: outcome.id, service: data.service, startsAt: slot.startsAt, email: confirmationEmail, name: `${customer.firstName} ${customer.lastName}`.trim(), language: data.language, confirmed: true },
     business,
   );
   // Say which way it went: a missing address or an unconfigured mail service means nothing leaves, and the
