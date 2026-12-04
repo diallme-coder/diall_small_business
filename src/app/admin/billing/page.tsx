@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { z } from "zod";
 import { InvoiceStatus, type Prisma } from "@prisma/client";
+import { InvoiceEmailButtons } from "@/components/billing/InvoiceEmailButtons";
 import { StatusBadge } from "@/components/billing/StatusBadge";
 import { ButtonLink, EmptyState, Field, Input, PageHeader, Select, TableWrap, Button } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
 import { formatBusinessDate, businessDayRange } from "@/lib/business-time";
 import { customerDisplayName } from "@/lib/customers";
 import { db } from "@/lib/db";
+import { documentTitleFor, receiptsFor } from "@/lib/billing";
 import { formatCents } from "@/lib/money";
 import { INVOICE_STATUS } from "@/lib/status-display";
 
@@ -58,7 +60,10 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
 
   const invoices = await db.invoice.findMany({
     where: buildWhere(filters),
-    include: { customer: { select: { firstName: true, lastName: true } } },
+    include: {
+      customer: { select: { firstName: true, lastName: true, email: true } },
+      receipts: { select: { kind: true } },
+    },
     orderBy: { createdAt: "desc" },
     take: PAGE_SIZE,
   });
@@ -67,7 +72,7 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
     <>
       <PageHeader
         title="Invoices & receipts"
-        description="Create invoices, record in-store payments and print or download receipts."
+        description="Create invoices, record in-store payments and print, download or email invoices and receipts."
         actions={<ButtonLink href="/admin/billing/new">New invoice</ButtonLink>}
       />
 
@@ -105,7 +110,7 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
         <EmptyState title="No invoices match">Try different filters, or create a new invoice.</EmptyState>
       ) : (
         <TableWrap>
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b border-line bg-mist text-xs uppercase text-ink-muted">
               <tr>
                 <th scope="col" className="px-4 py-3">Invoice</th>
@@ -113,20 +118,36 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
                 <th scope="col" className="px-4 py-3">Created</th>
                 <th scope="col" className="px-4 py-3 text-right">Total</th>
                 <th scope="col" className="px-4 py-3">Status</th>
+                <th scope="col" className="px-4 py-3">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {invoices.map((invoice) => (
-                <tr key={invoice.id} className="border-b border-line last:border-0">
-                  <td className="px-4 py-3 font-semibold">
-                    <Link href={`/admin/billing/${invoice.id}`} className="text-navy underline-offset-2 hover:underline">{invoice.number}</Link>
-                  </td>
-                  <td className="px-4 py-3">{customerDisplayName(invoice.customer)}</td>
-                  <td className="px-4 py-3">{formatBusinessDate(invoice.createdAt)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</td>
-                  <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
-                </tr>
-              ))}
+              {invoices.map((invoice) => {
+                const { document: currentReceipt } = receiptsFor(invoice.receipts);
+                const receiptTitle = currentReceipt ? documentTitleFor(invoice.status, currentReceipt) : null;
+                return (
+                  <tr key={invoice.id} className="border-b border-line last:border-0">
+                    <td className="px-4 py-3 font-semibold">
+                      <Link href={`/admin/billing/${invoice.id}`} className="text-navy underline-offset-2 hover:underline">{invoice.number}</Link>
+                    </td>
+                    <td className="px-4 py-3">{customerDisplayName(invoice.customer)}</td>
+                    <td className="px-4 py-3">{formatBusinessDate(invoice.createdAt)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</td>
+                    <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
+                    <td className="px-4 py-3 align-top">
+                      <div className="space-y-2">
+                        <Link href={`/api/invoices/${invoice.id}`} prefetch={false} className="text-sm font-semibold text-navy underline">Invoice PDF</Link>
+                        <InvoiceEmailButtons
+                          invoiceId={invoice.id}
+                          customerEmail={invoice.customer.email}
+                          receiptTitle={receiptTitle}
+                          showMissingEmailHint={false}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </TableWrap>

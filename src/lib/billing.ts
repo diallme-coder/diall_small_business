@@ -2,7 +2,7 @@
 import type { InvoiceStatus, LineKind, PaymentMethod, ReceiptKind } from "@prisma/client";
 import { formatBusinessDateTime } from "./business-time";
 import { customerDisplayName } from "./customers";
-import { PAYMENT_METHOD } from "./status-display";
+import { INVOICE_STATUS, PAYMENT_METHOD } from "./status-display";
 
 /** Stripe Checkout refuses charges below $0.50. */
 export const STRIPE_MIN_CENTS = 50;
@@ -113,6 +113,11 @@ export type InvoiceTotals = {
   totalCents: number;
 };
 
+/** Whether this invoice can be paid through Stripe Checkout right now: open, at least $0.50, a login, and Stripe set up. */
+export function canPayOnline(invoice: { status: InvoiceStatus; totalCents: number }, hasLogin: boolean, paymentsReady: boolean): boolean {
+  return paymentsReady && hasLogin && invoice.status === "OPEN" && invoice.totalCents >= STRIPE_MIN_CENTS;
+}
+
 /**
  * The money on an invoice: the line subtotal, the taxable part of it, the tax rounded once to the cent, and
  * the total charged. The rate comes from parseTaxRatePercent, so it is already 0–100%.
@@ -158,11 +163,29 @@ export type ReceiptLine = PricedLine & { description: string; totalCents: number
 
 export type ReceiptTitle = "Receipt" | "Invoice" | "Refund receipt" | "Void receipt";
 
+type ReceiptRef = { kind: ReceiptKind };
+
+/** The payment receipt, its reversal, and the one the pages and documents show now. */
+export function receiptsFor<T extends ReceiptRef>(receipts: readonly T[]): { payment: T | null; reversal: T | null; document: T | null } {
+  const payment = receipts.find((receipt) => receipt.kind === "PAYMENT") ?? null;
+  const reversal = receipts.find((receipt) => receipt.kind === "REVERSAL") ?? null;
+  return { payment, reversal, document: reversal ?? payment };
+}
+
+/** The title of the document for this invoice and receipt. */
+export function documentTitleFor(status: InvoiceStatus, receipt: ReceiptRef | null): ReceiptTitle {
+  if (!receipt) return "Invoice";
+  if (receipt.kind === "REVERSAL") return status === "VOID" ? "Void receipt" : "Refund receipt";
+  return "Receipt";
+}
+
 export type ReceiptData = {
   title: ReceiptTitle;
   /** Receipt number once paid, otherwise the invoice number. */
   number: string;
   invoiceNumber: string;
+  /** Shown on an invoice document so a paid, refunded or void bill is not mistaken for an open one. */
+  status: InvoiceStatus;
   issuedAt: Date;
   customerName: string;
   currency: string;
@@ -221,9 +244,10 @@ export function buildReceiptData(invoice: InvoiceForReceipt, receipt: ReceiptFor
     };
   });
   return {
-    title: !receipt ? "Invoice" : reversal ? (invoice.status === "VOID" ? "Void receipt" : "Refund receipt") : "Receipt",
+    title: documentTitleFor(invoice.status, receipt),
     number: receipt?.number ?? invoice.number,
     invoiceNumber: invoice.number,
+    status: invoice.status,
     issuedAt: receipt?.issuedAt ?? invoice.createdAt,
     customerName: customerDisplayName(invoice.customer),
     currency: invoice.currency,
@@ -239,6 +263,15 @@ export function buildReceiptData(invoice: InvoiceForReceipt, receipt: ReceiptFor
 }
 
 /**
+ * The invoice itself, paid or not: the bill a customer keeps, separate from the receipt that proves payment.
+ * The payment receipt is used only for its method label; the document keeps the invoice's number and date.
+ */
+export function buildInvoiceData(invoice: InvoiceForReceipt, payment: ReceiptForData | null): ReceiptData {
+  const data = buildReceiptData(invoice, payment);
+  return { ...data, title: "Invoice", number: invoice.number, issuedAt: invoice.createdAt, originalNumber: null };
+}
+
+/**
  * Label/value rows shared by the print view and the PDF. An unpaid invoice shows "Invoice Number" only;
  * a receipt shows its own number, the invoice it settled and, when it is a reversal, what it undoes.
  */
@@ -249,6 +282,7 @@ export function detailRows(data: ReceiptData): Array<[label: string, value: stri
     [isReceipt ? "Receipt Number" : "Invoice Number", data.number],
     ...(isReceipt ? [["Invoice Number", data.invoiceNumber] as [string, string]] : []),
     ...(data.originalNumber ? [["Original Receipt", data.originalNumber] as [string, string]] : []),
+    ...(data.title === "Invoice" ? [["Status", INVOICE_STATUS[data.status].label] as [string, string]] : []),
     ["Date", `${formatBusinessDateTime(data.issuedAt)} (New York time)`],
     ["Customer Name", data.customerName],
     ["Service Type", data.summary.serviceType],

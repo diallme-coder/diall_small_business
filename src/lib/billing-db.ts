@@ -1,6 +1,6 @@
 import "server-only";
-import type { PaymentMethod, Prisma } from "@prisma/client";
-import { buildReceiptData, type ReceiptData } from "./billing";
+import type { InvoiceStatus, PaymentMethod, Prisma } from "@prisma/client";
+import { buildInvoiceData, buildReceiptData, type ReceiptData } from "./billing";
 import { db } from "./db";
 import { nextNumber } from "./numbering";
 import { stripe } from "./stripe";
@@ -29,6 +29,14 @@ export async function loadReceiptForPdf(receiptId: string): Promise<{ customerId
     customerId: receipt.customerId,
     data: buildReceiptData({ ...receipt.invoice, customer: receipt.customer }, receipt, receipt.reverses?.number ?? null),
   };
+}
+
+/** Invoice PDF data plus the owning customer and status, so the caller can check access. */
+export async function loadInvoiceForPdf(invoiceId: string): Promise<{ customerId: string; status: InvoiceStatus; data: ReceiptData } | null> {
+  const invoice = await db.invoice.findUnique({ where: { id: invoiceId }, include: invoiceDetailInclude });
+  if (!invoice) return null;
+  const payment = invoice.receipts.find((receipt) => receipt.kind === "PAYMENT") ?? null;
+  return { customerId: invoice.customerId, status: invoice.status, data: buildInvoiceData(invoice, payment) };
 }
 
 type Settlement = {

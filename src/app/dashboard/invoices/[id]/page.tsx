@@ -4,7 +4,7 @@ import { PrintButton } from "@/components/billing/PrintButton";
 import { PrintableReceipt } from "@/components/billing/PrintableReceipt";
 import { ButtonLink, PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { buildReceiptData } from "@/lib/billing";
+import { buildReceiptData, receiptsFor } from "@/lib/billing";
 import { invoiceDetailInclude } from "@/lib/billing-db";
 import { db } from "@/lib/db";
 
@@ -20,10 +20,9 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   });
   if (!invoice) notFound();
 
-  const payment = invoice.receipts.find((receipt) => receipt.kind === "PAYMENT") ?? null;
-  const reversal = invoice.receipts.find((receipt) => receipt.kind === "REVERSAL") ?? null;
+  const { payment, reversal, document: currentReceipt } = receiptsFor(invoice.receipts);
   // A refunded invoice prints its refund receipt; the payment receipt stays downloadable beside it.
-  const document = buildReceiptData(invoice, reversal ?? payment, payment?.number ?? null);
+  const document = buildReceiptData(invoice, currentReceipt, payment?.number ?? null);
 
   return (
     <>
@@ -34,6 +33,7 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
             <>
               {invoice.status === "OPEN" && <InvoicePayAction invoiceId={invoice.id} />}
               <PrintButton />
+              <ButtonLink href={`/api/invoices/${invoice.id}`} variant="secondary" prefetch={false}>Invoice (PDF)</ButtonLink>
               {payment && <ButtonLink href={`/api/receipts/${payment.id}`} variant="secondary" prefetch={false}>Receipt (PDF)</ButtonLink>}
               {reversal && <ButtonLink href={`/api/receipts/${reversal.id}`} variant="secondary" prefetch={false}>{document.title} (PDF)</ButtonLink>}
               <ButtonLink href="/dashboard/invoices" variant="ghost">All invoices</ButtonLink>

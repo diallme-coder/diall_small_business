@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
 import { InvoiceActions } from "@/components/billing/InvoiceActions";
+import { InvoiceEmailButtons } from "@/components/billing/InvoiceEmailButtons";
 import { PrintButton } from "@/components/billing/PrintButton";
 import { PrintableReceipt } from "@/components/billing/PrintableReceipt";
 import { StatusBadge } from "@/components/billing/StatusBadge";
 import { ButtonLink, Notice, PageHeader } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { buildReceiptData } from "@/lib/billing";
+import { buildReceiptData, receiptsFor } from "@/lib/billing";
 import { invoiceDetailInclude } from "@/lib/billing-db";
 import { customerDisplayName } from "@/lib/customers";
 import { db } from "@/lib/db";
@@ -22,10 +23,9 @@ export default async function AdminInvoicePage({ params }: { params: Promise<{ i
   });
   if (!invoice) notFound();
 
-  const payment = invoice.receipts.find((receipt) => receipt.kind === "PAYMENT") ?? null;
-  const reversal = invoice.receipts.find((receipt) => receipt.kind === "REVERSAL") ?? null;
+  const { payment, reversal, document: currentReceipt } = receiptsFor(invoice.receipts);
   // Printing a refunded or voided invoice shows the reversal; the payment receipt stays downloadable beside it.
-  const document = buildReceiptData(invoice, reversal ?? payment, payment?.number ?? null);
+  const document = buildReceiptData(invoice, currentReceipt, payment?.number ?? null);
 
   return (
     <>
@@ -37,12 +37,16 @@ export default async function AdminInvoicePage({ params }: { params: Promise<{ i
             <>
               <StatusBadge status={invoice.status} />
               <PrintButton />
+              <ButtonLink href={`/api/invoices/${invoice.id}`} variant="secondary" prefetch={false}>Invoice (PDF)</ButtonLink>
               {payment && <ButtonLink href={`/api/receipts/${payment.id}`} variant="secondary" prefetch={false}>Receipt (PDF)</ButtonLink>}
               {reversal && <ButtonLink href={`/api/receipts/${reversal.id}`} variant="secondary" prefetch={false}>{document.title} (PDF)</ButtonLink>}
               <ButtonLink href="/admin/billing" variant="ghost">All invoices</ButtonLink>
             </>
           }
         />
+        <div className="mb-6">
+          <InvoiceEmailButtons invoiceId={invoice.id} customerEmail={invoice.customer.email} receiptTitle={payment ? document.title : null} />
+        </div>
         {invoice.status === "OPEN" && (
           <div className="mb-6 space-y-3">
             {!invoice.customer.user && (
