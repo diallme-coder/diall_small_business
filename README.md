@@ -74,7 +74,7 @@ stays **Disputed** until staff mark the loss resolved in billing.
 4. Abandoned uploads (never confirmed) are not cleaned up by the app yet.
 
 ### PostgreSQL
-Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migrate deploy`) on each release.
+Set `POSTGRES_PRISMA_URL`. On Vercel, a production build runs `prisma migrate deploy` automatically; preview builds skip it because they have no database credentials and must not change the production schema. On another host, run `npm run db:deploy` (`prisma migrate deploy`) on each release.
 
 ## 4. Deploy (Vercel recommended)
 1. Import the GitHub repository.
