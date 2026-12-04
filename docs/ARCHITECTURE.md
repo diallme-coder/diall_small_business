@@ -70,6 +70,7 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/analytics-store.ts` | `recordAnalytics` (one daily counter; never throws) | no |
 | `src/lib/analytics-client.ts` | `trackPageview`, `trackEvent` (beacon to `/api/analytics`) | yes (browser) |
 | `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `openObject` (download stream), `deleteObject` | no |
+| `src/lib/image-dimensions.ts` | `imageDimensions` reads a JPG, PNG or WebP header's pixel size when an upload is confirmed | yes |
 
 ## Security notes
 - **Rate limiting:** `isRateLimited` was renamed `recordHitAndCheckLimit` (same signature). The client IP is `x-real-ip`, else the last `x-forwarded-for` entry (the one our proxy appended; earlier entries are client-controlled). Expired keys are pruned and the map is capped at 10,000 keys.

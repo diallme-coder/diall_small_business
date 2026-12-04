@@ -83,6 +83,7 @@ View appointments · View invoices · Download receipts · Upload documents · C
 - Roles: **User** (stored as `CUSTOMER`, any signed-in person), **Staff** (the counter: customers, appointments, shipping, billing, inbox) and **Admin** (everything, plus the image library, business settings and user roles). The rules live in `src/lib/permissions.ts`; every page and action checks them on the server with `requirePermission`.
 - Admin → Users & roles changes a person's role. Nobody can change their own role, the last admin cannot be demoted, and emails in `ADMIN_EMAILS` stay admins.
 - Image library: only admins upload (JPG, PNG, WebP, up to 10 MB, checked by file signature), edit, delete, categorize, order and review images. New uploads wait for review; only approved images are visible to users. Rejecting needs a reason.
+- When an upload is confirmed, its pixel size is recorded from the file header. The home page's header picture follows the published picture's own ratio, capped in height so very tall pictures show in a narrower frame; pictures without a recorded size keep the 4:3 frame.
 - Users browse approved images in My account → Image library, search by title, description or tag, filter by category, and select images into “My selection”. Images are served only to signed-in people from the private store.
 
 ### Live chat (added 2026-11-29)

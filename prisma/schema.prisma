@@ -540,6 +540,9 @@ model LibraryImage {
   storageKey   String          @unique @db.VarChar(300)
   contentType  String          @db.VarChar(60)
   sizeBytes    Int
+  // Pixel size, read from the file header when the upload is confirmed; null for uploads made before this.
+  width        Int?
+  height       Int?
   status       ImageStatus     @default(UPLOADING)
   sortOrder    Int             @default(0)
   uploadedById String
