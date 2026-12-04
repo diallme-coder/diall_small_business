@@ -56,6 +56,7 @@ Audience: a Bronx, New York tax preparation and shipping storefront. Multilingua
 ### Receipt & invoice generator
 - Receipt Number, Customer Name, Service Type, Tax Service Fee, Shipping Fee, Total Amount
 - Export: PDF, Print
+- A refund or void keeps the original payment receipt beside the reversal. Staff can download or email either one from the invoice page; emailing the original after a reversal says the money was returned.
 
 ### Contact section
 - Business Address, Phone Number, WhatsApp, Email, Google Map

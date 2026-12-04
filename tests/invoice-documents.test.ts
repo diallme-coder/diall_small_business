@@ -2,7 +2,7 @@
 // email quotes the attached document and links to online payment only while the invoice is open.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildInvoiceData, canPayOnline, detailRows, documentTitleFor, receiptsFor } from "../src/lib/billing";
+import { buildInvoiceData, canPayOnline, detailRows, documentTitleFor, receiptEmailChoices, receiptForKind, receiptsFor } from "../src/lib/billing";
 import { DEFAULT_PROFILE, deriveBusiness } from "../src/lib/business-profile";
 import { invoiceEmailMessage } from "../src/lib/invoice-email-message";
 import { emailRequestBody } from "../src/lib/email-payload";
@@ -113,6 +113,48 @@ test("the current receipt and its document title follow the invoice state", () =
   assert.equal(refunded.document, reversal);
   assert.equal(documentTitleFor("REFUNDED", refunded.document), "Refund receipt");
   assert.equal(documentTitleFor("VOID", refunded.document), "Void receipt");
+});
+
+test("staff can email the payment receipt and, after a refund or void, the reversal as separate choices", () => {
+  assert.deepEqual(receiptEmailChoices("PAID", [PAYMENT]), [{ kind: "PAYMENT", title: "Receipt", number: PAYMENT.number }]);
+  assert.deepEqual(receiptEmailChoices("OPEN", []), []);
+
+  const reversal = { ...PAYMENT, number: "RFD-2026-000003", kind: "REVERSAL" as const };
+  assert.deepEqual(receiptEmailChoices("REFUNDED", [PAYMENT, reversal]), [
+    { kind: "PAYMENT", title: "Receipt", number: PAYMENT.number },
+    { kind: "REVERSAL", title: "Refund receipt", number: reversal.number },
+  ]);
+  assert.deepEqual(receiptEmailChoices("VOID", [PAYMENT, reversal]), [
+    { kind: "PAYMENT", title: "Receipt", number: PAYMENT.number },
+    { kind: "REVERSAL", title: "Void receipt", number: reversal.number },
+  ]);
+});
+
+test("an email request picks the named receipt, or the current one when it names none", () => {
+  const reversal = { ...PAYMENT, number: "RFD-2026-000003", kind: "REVERSAL" as const };
+  assert.equal(receiptForKind([PAYMENT, reversal], "PAYMENT"), PAYMENT);
+  assert.equal(receiptForKind([PAYMENT, reversal], "REVERSAL"), reversal);
+  assert.equal(receiptForKind([PAYMENT, reversal]), reversal, "the page's current document is the default");
+  assert.equal(receiptForKind([PAYMENT]), PAYMENT);
+  assert.equal(receiptForKind([PAYMENT], "REVERSAL"), null, "a missing reversal cannot be emailed");
+  assert.equal(receiptForKind([]), null);
+});
+
+test("emailing the original payment receipt after a refund or void says the money came back", () => {
+  const base = { title: "Receipt" as const, number: PAYMENT.number, customerName: "Ana Diall", business: BUSINESS, totalCents: INVOICE.totalCents, currency: "usd" };
+  const refunded = invoiceEmailMessage({ ...base, invoiceStatus: "REFUNDED" });
+  assert.ok(refunded.text.includes("original payment"));
+  assert.ok(refunded.text.includes("has since been refunded"));
+  assert.ok(refunded.html.includes("original payment"));
+
+  const voided = invoiceEmailMessage({ ...base, invoiceStatus: "VOID" });
+  assert.ok(voided.text.includes("original payment"));
+  assert.ok(voided.text.includes("has since been voided"));
+
+  assert.ok(!invoiceEmailMessage({ ...base, invoiceStatus: "PAID" }).text.includes("original payment"), "an ordinary receipt needs no reversal note");
+  assert.ok(!invoiceEmailMessage(base).text.includes("original payment"));
+  const reversalEmail = invoiceEmailMessage({ ...base, title: "Refund receipt", invoiceStatus: "REFUNDED" });
+  assert.ok(!reversalEmail.text.includes("original payment"), "the refund receipt explains itself");
 });
 
 test("a refund receipt email quotes the amount as a positive sum and escapes saved text", () => {

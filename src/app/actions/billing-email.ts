@@ -4,7 +4,7 @@ import { z } from "zod";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { logOutput } from "@/lib/activity";
 import { requireStaff } from "@/lib/auth";
-import { buildInvoiceData, buildReceiptData, canPayOnline, receiptsFor } from "@/lib/billing";
+import { buildInvoiceData, buildReceiptData, canPayOnline, receiptForKind, receiptsFor } from "@/lib/billing";
 import { invoiceDetailInclude } from "@/lib/billing-db";
 import { getBusiness } from "@/lib/business-settings";
 import { customerDisplayName } from "@/lib/customers";
@@ -20,6 +20,8 @@ const emailSchema = z.object({
   invoiceId: z.string().min(1),
   /** "invoice" sends the bill; "receipt" sends the payment, refund or void receipt that exists now. */
   document: z.enum(["invoice", "receipt"]),
+  /** Which receipt to send when the invoice has both: the original payment or its refund/void reversal. */
+  receiptKind: z.enum(["PAYMENT", "REVERSAL"]).optional(),
 });
 
 /**
@@ -31,7 +33,7 @@ export async function emailInvoiceDocumentAction(input: unknown): Promise<Action
   const staff = await requireStaff();
   const parsed = emailSchema.safeParse(input);
   if (!parsed.success) return fail("Invalid request.");
-  const { invoiceId, document } = parsed.data;
+  const { invoiceId, document, receiptKind } = parsed.data;
 
   const invoice = await db.invoice.findUnique({
     where: { id: invoiceId },
@@ -43,12 +45,16 @@ export async function emailInvoiceDocumentAction(input: unknown): Promise<Action
   if (!email) return fail("This customer has no email address on file, so there is nowhere to send it.");
   if (!emailConfigured()) return fail("Email is not set up yet, so nothing was sent.");
 
-  const { payment, document: currentReceipt } = receiptsFor(invoice.receipts);
-  if (document === "receipt" && !payment) return fail("This invoice has no receipt yet. Record a payment first.");
+  const { payment } = receiptsFor(invoice.receipts);
+  // Staff choose which receipt to send after a refund or void; without a choice the page's current one goes.
+  const selectedReceipt = receiptForKind(invoice.receipts, receiptKind);
+  if (document === "receipt" && !selectedReceipt) {
+    return fail(receiptKind === "REVERSAL" ? "This invoice has no refund or void receipt yet." : "This invoice has no receipt yet. Record a payment first.");
+  }
 
   try {
     const business = await getBusiness();
-    const data = document === "invoice" ? buildInvoiceData(invoice, payment) : buildReceiptData(invoice, currentReceipt, payment?.number ?? null);
+    const data = document === "invoice" ? buildInvoiceData(invoice, payment) : buildReceiptData(invoice, selectedReceipt, payment?.number ?? null);
     const pdf = await renderReceiptPdf(data, business);
     const onlinePayment = document === "invoice" && canPayOnline(invoice, Boolean(invoice.customer.user), paymentsEnabled());
     const sent = await sendEmail({

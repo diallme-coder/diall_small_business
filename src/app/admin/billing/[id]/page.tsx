@@ -6,7 +6,7 @@ import { PrintableReceipt } from "@/components/billing/PrintableReceipt";
 import { StatusBadge } from "@/components/billing/StatusBadge";
 import { ButtonLink, Notice, PageHeader } from "@/components/ui";
 import { requireStaff } from "@/lib/auth";
-import { buildReceiptData, receiptsFor } from "@/lib/billing";
+import { buildReceiptData, receiptEmailChoices, receiptsFor } from "@/lib/billing";
 import { invoiceDetailInclude } from "@/lib/billing-db";
 import { customerDisplayName } from "@/lib/customers";
 import { db } from "@/lib/db";
@@ -45,7 +45,7 @@ export default async function AdminInvoicePage({ params }: { params: Promise<{ i
           }
         />
         <div className="mb-6">
-          <InvoiceEmailButtons invoiceId={invoice.id} customerEmail={invoice.customer.email} receiptTitle={payment ? document.title : null} />
+          <InvoiceEmailButtons invoiceId={invoice.id} customerEmail={invoice.customer.email} receipts={receiptEmailChoices(invoice.status, invoice.receipts)} />
         </div>
         {invoice.status === "OPEN" && (
           <div className="mb-6 space-y-3">

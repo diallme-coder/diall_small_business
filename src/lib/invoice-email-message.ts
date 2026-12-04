@@ -36,6 +36,16 @@ function statusNoteFor(status: InvoiceStatus | undefined): string | null {
   return null;
 }
 
+/**
+ * The original payment receipt stays available after a refund or void. Sent on its own it could read like a
+ * fresh charge, so the cover note says the money was returned and that the reversal is a separate document.
+ */
+function reversedPaymentNote(status: InvoiceStatus | undefined): string | null {
+  if (status === "REFUNDED") return "This is the receipt for your original payment. The invoice has since been refunded; the refund receipt is a separate document.";
+  if (status === "VOID") return "This is the receipt for your original payment. The invoice has since been voided and the payment reversed; the void receipt is a separate document.";
+  return null;
+}
+
 /** A short cover note for the attached invoice or receipt, with a payment line only for an open invoice. */
 export function invoiceEmailMessage({
   title,
@@ -53,7 +63,7 @@ export function invoiceEmailMessage({
   const subject = `${title} ${number} from ${business.name}`;
   const attached = `Attached is your ${title.toLowerCase()} ${number} from ${business.name} for ${total}.`;
   const payment = payUrl ? `You can pay it online in your dashboard: ${payUrl}` : payAtOffice ? "You can pay it at the office." : null;
-  const statusNote = title === "Invoice" ? statusNoteFor(invoiceStatus) : null;
+  const statusNote = title === "Invoice" ? statusNoteFor(invoiceStatus) : title === "Receipt" ? reversedPaymentNote(invoiceStatus) : null;
   const help = `If you have any questions, call us at ${business.phone}.`;
 
   const text = [

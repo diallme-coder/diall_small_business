@@ -179,6 +179,38 @@ export function documentTitleFor(status: InvoiceStatus, receipt: ReceiptRef | nu
   return "Receipt";
 }
 
+/** One receipt staff can email: the payment, or the refund/void receipt that reverses it. */
+export type ReceiptEmailChoice = {
+  kind: ReceiptKind;
+  title: ReceiptTitle;
+  number: string;
+};
+
+/**
+ * The receipts staff can email for this invoice, in the order they happened: the original payment receipt
+ * first, then its reversal once the invoice is refunded or voided. An open invoice, or one whose receipt is
+ * missing, offers none.
+ */
+export function receiptEmailChoices<T extends ReceiptRef & { number: string }>(status: InvoiceStatus, receipts: readonly T[]): ReceiptEmailChoice[] {
+  const { payment, reversal } = receiptsFor(receipts);
+  const choices: ReceiptEmailChoice[] = [];
+  for (const receipt of [payment, reversal]) {
+    if (receipt) choices.push({ kind: receipt.kind, title: documentTitleFor(status, receipt), number: receipt.number });
+  }
+  return choices;
+}
+
+/**
+ * The receipt a staff email request names, so the server builds the same document the button offered. With
+ * no kind the current one goes, keeping older callers that only sent "receipt" working.
+ */
+export function receiptForKind<T extends ReceiptRef>(receipts: readonly T[], kind?: ReceiptKind | null): T | null {
+  const { payment, reversal, document: current } = receiptsFor(receipts);
+  if (kind === "PAYMENT") return payment;
+  if (kind === "REVERSAL") return reversal;
+  return current;
+}
+
 export type ReceiptData = {
   title: ReceiptTitle;
   /** Receipt number once paid, otherwise the invoice number. */
