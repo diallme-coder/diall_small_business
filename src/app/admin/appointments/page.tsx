@@ -143,7 +143,7 @@ export default async function AdminAppointmentsPage({
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-ink">Appointment-text opt-outs</h2>
           <p className="text-sm text-ink-muted">
-            These numbers replied STOP. Clear one only after the customer agrees to appointment texts again.
+            These numbers replied STOP. Removing one clears only this site's list; Twilio keeps blocking until the customer replies START.
           </p>
           <TableWrap>
             <table className="w-full min-w-[28rem] text-left text-sm">

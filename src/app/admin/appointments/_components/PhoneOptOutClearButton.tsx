@@ -5,7 +5,10 @@ import { clearPhoneOptOut } from "@/app/actions/appointments";
 import { useActionRunner } from "@/components/forms/action-runner";
 import { Button } from "@/components/ui";
 
-/** Shown only for a number on the STOP list; clearing is an explicit staff decision, not automatic. */
+/**
+ * Shown only for a number on the local STOP list. Removing the local row does not clear Twilio's
+ * block; the customer must reply START before the provider will deliver again.
+ */
 export function PhoneOptOutClearButton({ phone }: { phone: string }) {
   const router = useRouter();
   const { pending, result, run } = useActionRunner(clearPhoneOptOut);
@@ -18,14 +21,14 @@ export function PhoneOptOutClearButton({ phone }: { phone: string }) {
         size="sm"
         disabled={pending}
         onClick={() => {
-          if (!window.confirm(`Allow appointment texts to ${phone} again? Only do this after the customer agrees.`)) return;
+          if (!window.confirm(`Remove ${phone} from the local opt-out list? This does not clear Twilio's block; the customer must reply START before texts will deliver.`)) return;
           run(phone, () => router.refresh());
         }}
       >
-        {pending ? "Clearing…" : "Allow texts again"}
+        {pending ? "Removing…" : "Remove local block"}
       </Button>
       {result && !result.ok && <p role="alert" className="mt-1 text-sm font-medium text-red-700">{result.error}</p>}
-      {result?.ok && <p role="status" className="mt-1 text-sm font-medium text-green-800">Texts allowed again.</p>}
+      {result?.ok && <p role="status" className="mt-1 text-sm font-medium text-green-800">Removed from the local list. The customer must reply START before texts will deliver.</p>}
     </div>
   );
 }

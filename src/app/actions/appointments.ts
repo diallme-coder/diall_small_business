@@ -346,7 +346,10 @@ export async function updateAppointmentStatus(input: {
   return ok(undefined, "Saved.");
 }
 
-/** Staff may clear a STOP after the customer agrees again; the number is then textable for future appointments. */
+/**
+ * Removes a number from this site's local STOP mirror. Twilio keeps blocking the number until the
+ * customer themselves texts START, so this does not restore delivery; the UI must say so.
+ */
 export async function clearPhoneOptOut(phone: string): Promise<ActionResult> {
   const staff = await requireStaff();
   const normalized = normalizePhone(phone);
@@ -359,10 +362,10 @@ export async function clearPhoneOptOut(phone: string): Promise<ActionResult> {
     staff,
     "appointments",
     "appointment.text_opt_out_cleared",
-    `Allowed appointment texts to a number ending ${normalized.slice(-4)} again`,
+    `Removed a number ending ${normalized.slice(-4)} from the local appointment-text opt-out list`,
   );
   revalidatePath("/admin/appointments");
-  return ok(undefined, "That number can receive appointment texts again.");
+  return ok(undefined, "Removed from the local opt-out list. The customer must reply START before texts will deliver.");
 }
 
 /** Staff checked that a website guest is the customer on file; the appointment keeps its customer. */
@@ -468,7 +471,7 @@ export async function createAppointmentForCustomer(input: {
 
   const textProblem = consentPhone
     ? optedOut
-      ? "this number has opted out of appointment texts; use Allow texts again after the customer agrees"
+      ? "this number is on the local opt-out list; the customer must reply START, then remove the local block"
       : !textServiceReady
         ? "the text-message service is not set up yet"
         : null

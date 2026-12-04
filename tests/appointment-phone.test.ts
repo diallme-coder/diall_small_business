@@ -29,6 +29,9 @@ test("phone numbers are normalized to E.164, with bare US numbers getting +1", (
   assert.equal(normalizePhone("+1 (718) 555-0101"), "+17185550101");
   assert.equal(normalizePhone("+227 90 12 34 56"), "+22790123456");
   assert.equal(normalizePhone("00227 90 12 34 56"), "+22790123456");
+  assert.equal(normalizePhone("+45 32 12 34 56"), "+4532123456", "an explicit country code is not replaced with +1");
+  assert.equal(normalizePhone("+33 1 42 68 53 00"), "+33142685300");
+  assert.equal(normalizePhone("0045 32 12 34 56"), "+4532123456", "00 makes the country code explicit too");
 });
 
 test("a number that cannot be dialled safely is refused instead of guessed at", () => {
@@ -179,6 +182,18 @@ test("both booking forms require an explicit, unchecked SMS consent box", () => 
     assert.match(form, /name="smsOptIn"/);
     assert.doesNotMatch(form, /name="smsOptIn"[^>]*defaultChecked/);
   }
+});
+
+test("clearing a local STOP does not claim Twilio consent was restored", () => {
+  const action = readFileSync(join(process.cwd(), "src", "app", "actions", "appointments.ts"), "utf8");
+  const button = readFileSync(join(process.cwd(), "src", "app", "admin", "appointments", "_components", "PhoneOptOutClearButton.tsx"), "utf8");
+  const page = readFileSync(join(process.cwd(), "src", "app", "admin", "appointments", "page.tsx"), "utf8");
+  for (const source of [action, button, page]) {
+    assert.doesNotMatch(source, /Texts allowed again|Allow texts again/);
+  }
+  assert.match(action, /customer must reply START/);
+  assert.match(button, /customer must reply START/);
+  assert.match(page, /Twilio keeps blocking until the customer replies START/);
 });
 
 test("booking consent binds the exact typed line and only inherits WhatsApp for the same customer line", () => {
