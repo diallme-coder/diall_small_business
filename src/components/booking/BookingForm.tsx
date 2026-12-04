@@ -93,10 +93,23 @@ export function BookingForm({ hoursText, phone, phoneE164, services, schedule }:
         <Field id="name" label="Name" required error={errorOf("name")} hint="First and last name">
           <Input {...fieldProps("name")} required autoComplete="name" maxLength={120} />
         </Field>
-        <Field id="phone" label="Phone" required error={errorOf("phone")}>
+        <Field
+          id="phone"
+          label="Phone"
+          required
+          error={errorOf("phone")}
+          hint="With area code."
+        >
           <Input {...fieldProps("phone")} required type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
         </Field>
       </div>
+
+      <label className="flex items-start gap-2 text-sm text-ink">
+        <input type="checkbox" name="smsOptIn" className="mt-0.5 size-5 shrink-0 accent-navy" />
+        <span>
+          Text me appointment confirmations and reminders at this number. Message and data rates may apply. Reply STOP to opt out.
+        </span>
+      </label>
 
       <Field id="email" label="Email" required error={errorOf("email")}>
         <Input {...fieldProps("email")} required type="email" autoComplete="email" maxLength={200} />
