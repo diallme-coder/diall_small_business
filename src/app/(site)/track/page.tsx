@@ -16,6 +16,7 @@ import { SHIPMENT_STATUS } from "@/lib/status-display";
 export const metadata: Metadata = {
   title: "Track a Package",
   description: "Track a package shipped between the United States and Niger with your DN tracking number.",
+  alternates: { canonical: "/track" },
   robots: { index: true, follow: true },
 };
 

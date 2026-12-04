@@ -69,7 +69,7 @@ Set `POSTGRES_PRISMA_URL`. In production, run `npm run db:deploy` (`prisma migra
 ## 4. Deploy (Vercel recommended)
 1. Import the GitHub repository.
 2. Add every variable from `.env.example`.
-3. Set `NEXT_PUBLIC_SITE_URL` to the live URL, `https://www.diall.dev`.
+3. Set `NEXT_PUBLIC_SITE_URL` to the live URL, `https://www.diall.dev`. It is required in production and must be the public http(s) origin: a missing, malformed or localhost value fails the build/request instead of publishing bad links in metadata, structured data, sitemap/robots or emails. Local development falls back to `http://localhost:3000`.
 4. Point the Stripe webhook at the live domain.
 
 ## 5. Things to finish before launch
