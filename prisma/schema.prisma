@@ -377,6 +377,9 @@ model QuoteRequest {
 enum InvoiceStatus {
   OPEN
   PAID
+  // A card dispute is open with the issuer. The invoice returns to PAID if it is won, or REFUNDED if it is lost.
+  // A lost partial dispute stays DISPUTED until staff acknowledge the adjustment.
+  DISPUTED
   VOID
   REFUNDED
 }
@@ -415,6 +418,18 @@ model Invoice {
   stripeCheckoutSessionId String?        @unique
   stripePaymentIntentId   String?        @unique
   paidAt                  DateTime?
+  // The latest card dispute on this payment. A payment can have more than one dispute, so the id is not
+  // unique; the StripeEvent row is what makes processing each event idempotent.
+  stripeDisputeId         String?
+  disputeStatus           String?        @db.VarChar(40)
+  disputeAmountCents      Int?
+  disputedAt              DateTime?
+  // Money returned by Stripe refunds, and money taken by lost disputes, in cents. A partial amount stays
+  // on a paid invoice; a full reversal records the whole total here. The current-dispute amount is kept
+  // separately so a second dispute cannot max away an earlier loss or a win cannot erase it.
+  refundedCents              Int         @default(0)
+  disputeLossCents           Int         @default(0)
+  currentDisputeLossCents    Int         @default(0)
   // Set once the post-service review request went out, so a webhook retry cannot ask again.
   reviewRequestedAt       DateTime?
   createdAt               DateTime       @default(now())
@@ -462,9 +477,19 @@ model Receipt {
   paymentMethod PaymentMethod
   cardSummary   String?       @db.VarChar(40)
   issuedAt      DateTime      @default(now())
+  // Set once a receipt email went out, so the automatic send after payment cannot repeat a manual one.
+  emailedAt     DateTime?
+  // The automatic-email outbox: queuedAt marks intent, claimedAt is the in-flight lease, and attempts caps
+  // retries. A cron can finish a send when the request that queued it ended before the after() callback ran.
+  emailQueuedAt  DateTime?
+  emailClaimedAt DateTime?
+  emailAttempts  Int       @default(0)
+  // Set once the retry limit is reached, so the activity history has one visible failure instead of silence.
+  emailFailedAt  DateTime?
 
   @@index([customerId, issuedAt])
   @@index([invoiceId])
+  @@index([emailedAt, emailQueuedAt])
 }
 
 // Stripe webhook idempotency: each event id is processed once.
@@ -472,6 +497,23 @@ model StripeEvent {
   id          String   @id
   type        String
   processedAt DateTime @default(now())
+}
+
+// A refund or dispute can arrive before the checkout event that puts its payment intent on an invoice.
+// Stripe does not retry an acknowledged event, so the payload is kept and replayed after settlement.
+model StripePendingEvent {
+  id              String    @id
+  type            String
+  payload         Json
+  invoiceId       String?
+  paymentIntentId String?
+  attempts        Int       @default(0)
+  lastAttemptAt   DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([invoiceId])
+  @@index([paymentIntentId])
+  @@index([createdAt])
 }
 
 // Monotonic counters for human-readable invoice and receipt numbers.

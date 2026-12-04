@@ -129,7 +129,15 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
                   </td>
                   <td className="px-4 py-3">{customerDisplayName(invoice.customer)}</td>
                   <td className="px-4 py-3">{formatBusinessDate(invoice.createdAt)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatCents(invoice.totalCents, invoice.currency)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {formatCents(invoice.totalCents, invoice.currency)}
+                    {invoice.refundedCents > 0 && (
+                      <span className="block text-xs text-ink-muted">{formatCents(invoice.refundedCents, invoice.currency)} refunded</span>
+                    )}
+                    {invoice.disputeLossCents > 0 && (
+                      <span className="block text-xs text-ink-muted">{formatCents(invoice.disputeLossCents, invoice.currency)} dispute loss</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3"><StatusBadge status={invoice.status} /></td>
                   <td className="px-4 py-3 align-top">
                     <div className="space-y-2">

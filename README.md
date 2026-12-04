@@ -51,9 +51,19 @@ Before deploying, run `npm run typecheck` and `npm run build`.
 1. Put the secret key in `STRIPE_SECRET_KEY`. Use a test key first, then switch to the live key at launch.
 2. Go to Developers → Webhooks → Add endpoint.
    - **URL:** `https://<your-domain>/api/stripe/webhook`
-   - **Events:** `checkout.session.completed` and `checkout.session.async_payment_succeeded`
+   - **Events:** `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `charge.refunded`,
+     `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`,
+     `charge.dispute.funds_withdrawn` and `charge.dispute.funds_reinstated`
 3. Copy the endpoint's signing secret into `STRIPE_WEBHOOK_SECRET`.
 4. To test locally, run `stripe listen --forward-to localhost:3000/api/stripe/webhook` and pay with card `4242 4242 4242 4242`.
+
+A paid checkout emails the receipt to the customer when Resend is configured, and an in-store payment does the
+same. The hourly cron retries a receipt whose background send died, and it replays refund or dispute events that
+arrived before their checkout settled. Full Stripe refunds and lost disputes reverse the payment and email the
+refund receipt. An open dispute marks the invoice **Disputed**; a full loss marks it **Refunded**. Partial
+refunds and partial dispute losses are stored on the invoice (`refundedCents` and `disputeLossCents`) and email
+the owner for a manual adjustment, because a refund receipt reverses a whole payment. A closed partial dispute
+stays **Disputed** until staff mark the loss resolved in billing.
 
 ### Vercel Blob (tax documents)
 1. In the Vercel project, open **Storage → Create → Blob** and set access to **Private**. Connect it to the project.

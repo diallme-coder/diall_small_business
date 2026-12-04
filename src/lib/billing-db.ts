@@ -80,6 +80,13 @@ type Reversal = {
   status: "REFUNDED" | "VOID";
   /** How the money went back; the original method unless the refund came another way. */
   method?: PaymentMethod;
+  /** The states this reversal may move from. Staff refunds and voids use PAID; a lost dispute may also
+   * reverse an invoice that is already flagged DISPUTED. */
+  from?: InvoiceStatus[];
+  /** Money Stripe returned, or money a lost dispute took, recorded on the invoice beside the receipt. */
+  refundedCents?: number;
+  disputeLossCents?: number;
+  currentDisputeLossCents?: number;
   now?: Date;
 };
 
@@ -88,11 +95,22 @@ type Reversal = {
  * transaction: the conditional update means two clicks, or a refund racing a void, can reverse a payment
  * only once. Returns null unless the invoice was PAID.
  */
-export async function reverseInvoicePayment(tx: Tx, { invoiceId, status, method, now = new Date() }: Reversal) {
+export async function reverseInvoicePayment(
+  tx: Tx,
+  { invoiceId, status, method, from = ["PAID"], refundedCents, disputeLossCents, currentDisputeLossCents, now = new Date() }: Reversal,
+) {
   const original = await tx.receipt.findFirst({ where: { invoiceId, kind: "PAYMENT" }, orderBy: { issuedAt: "asc" } });
   if (!original) return null;
 
-  const claimed = await tx.invoice.updateMany({ where: { id: invoiceId, status: "PAID" }, data: { status } });
+  const claimed = await tx.invoice.updateMany({
+    where: { id: invoiceId, status: { in: from } },
+    data: {
+      status,
+      ...(refundedCents !== undefined ? { refundedCents } : {}),
+      ...(disputeLossCents !== undefined ? { disputeLossCents } : {}),
+      ...(currentDisputeLossCents !== undefined ? { currentDisputeLossCents } : {}),
+    },
+  });
   if (claimed.count === 0) return null;
 
   const invoice = await tx.invoice.findUniqueOrThrow({ where: { id: invoiceId } });
