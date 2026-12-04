@@ -2,13 +2,15 @@
 // counted, and the report adds the daily rows up.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CTA_EVENTS, FUNNEL_EVENTS, FUNNEL_FAILURE_EVENTS, FUNNEL_START_EVENTS, FUNNELS, TRACKED_PAGES, formatRate, hasFunnelCounts, isSameOriginRequest, isTrackedName, pageviewName, summarizeCounters, trackingRefused } from "../src/lib/analytics";
+import { CTA_EVENTS, FUNNEL_EVENTS, FUNNEL_FAILURE_EVENTS, FUNNEL_START_EVENTS, FUNNELS, PROMOTION_COMPARISON_DAYS, PROMOTION_COMPLETIONS, TRACKED_PAGES, formatRate, hasFunnelCounts, isSameOriginRequest, isTrackedName, pageviewName, promotionComparisonQueryRange, promotionComparisonRange, promotionComparisonWindows, summarizeCounters, summarizePromotionComparisons, trackingRefused } from "../src/lib/analytics";
 
 const funnelIn = (summary: ReturnType<typeof summarizeCounters>, key: string) => {
   const found = summary.funnels.find((candidate) => candidate.key === key);
   assert.ok(found, key);
   return found;
 };
+
+const promo = (title: string, startsOn: string, endsOn: string) => ({ title, text: `Details for ${title}.`, startsOn, endsOn });
 
 test("public pages have a counter name and everything else is ignored", () => {
   assert.equal(pageviewName("/"), "page.home");
@@ -304,6 +306,156 @@ test("Do Not Track and Global Privacy Control stop the count", () => {
   assert.equal(trackingRefused(null, "1"), true);
   assert.equal(trackingRefused("0", "0"), false);
   assert.equal(trackingRefused(null, null), false);
+});
+
+test("the promotion completion list is the final action of every funnel", () => {
+  assert.deepEqual(
+    PROMOTION_COMPLETIONS.map((completion) => completion.name),
+    FUNNELS.map((funnel) => funnel.actions.at(-1)),
+  );
+});
+
+test("a dated promotion gets seven days before and after, and its full window in between", () => {
+  const windows = promotionComparisonWindows([promo("Spring filing", "2026-03-10", "2026-03-20")]);
+  assert.equal(windows.length, 1);
+  assert.deepEqual(windows[0]!.periods, {
+    before: { from: "2026-03-03", to: "2026-03-09", days: PROMOTION_COMPARISON_DAYS },
+    during: { from: "2026-03-10", to: "2026-03-20", days: 11 },
+    after: { from: "2026-03-21", to: "2026-03-27", days: PROMOTION_COMPARISON_DAYS },
+  });
+  assert.deepEqual(promotionComparisonRange(windows), { from: "2026-03-03", to: "2026-03-27" });
+
+  const oneDay = promotionComparisonWindows([promo("Deadline day", "2026-04-15", "2026-04-15")])[0]!;
+  assert.equal(oneDay.periods.during.days, 1);
+  assert.deepEqual(oneDay.periods.before, { from: "2026-04-08", to: "2026-04-14", days: PROMOTION_COMPARISON_DAYS });
+  assert.deepEqual(oneDay.periods.after, { from: "2026-04-16", to: "2026-04-22", days: PROMOTION_COMPARISON_DAYS });
+});
+
+test("an open or backwards promotion is left out of the comparison", () => {
+  assert.deepEqual(
+    promotionComparisonWindows([
+      promo("Open", "", ""),
+      promo("No end", "2026-01-01", ""),
+      promo("No start", "", "2026-01-01"),
+      promo("Backwards", "2026-03-10", "2026-03-01"),
+    ]),
+    [],
+  );
+  assert.equal(promotionComparisonRange([]), null);
+});
+
+test("a promotion across New Year keeps the before, during and after boundaries", () => {
+  const window = promotionComparisonWindows([promo("New Year", "2026-12-29", "2027-01-02")])[0]!;
+  assert.deepEqual(window.periods.before, { from: "2026-12-22", to: "2026-12-28", days: 7 });
+  assert.deepEqual(window.periods.during, { from: "2026-12-29", to: "2027-01-02", days: 5 });
+  assert.deepEqual(window.periods.after, { from: "2027-01-03", to: "2027-01-09", days: 7 });
+  assert.deepEqual(promotionComparisonRange([window]), { from: "2026-12-22", to: "2027-01-09" });
+});
+
+test("the comparison query stops at today and skips a range that has not started", () => {
+  const range = { from: "2026-03-03", to: "2026-03-27" };
+  assert.equal(promotionComparisonQueryRange(null, "2026-03-12"), null);
+  assert.equal(promotionComparisonQueryRange(range, "2026-03-01"), null);
+  assert.deepEqual(promotionComparisonQueryRange(range, "2026-03-12"), {
+    from: "2026-03-03",
+    to: "2026-03-12",
+  });
+  assert.deepEqual(promotionComparisonQueryRange(range, "2026-04-01"), range);
+});
+
+test("the comparison range spans every dated window", () => {
+  const windows = promotionComparisonWindows([
+    promo("Early", "2026-02-01", "2026-02-02"),
+    promo("Spring", "2026-03-10", "2026-03-20"),
+  ]);
+  assert.deepEqual(promotionComparisonRange(windows), { from: "2026-01-25", to: "2026-03-27" });
+});
+
+test("promotion periods say how much of their range has actually happened", () => {
+  const window = promotionComparisonWindows([promo("Spring filing", "2026-03-10", "2026-03-20")])[0]!;
+  const at = (today: string) => summarizePromotionComparisons([], [window], today)[0]!;
+
+  const upcoming = at("2026-03-05");
+  assert.equal(upcoming.status, "upcoming");
+  assert.equal(upcoming.periods.before.status, "in-progress");
+  assert.equal(upcoming.periods.before.observedDays, 3);
+  assert.equal(upcoming.periods.during.status, "not-started");
+  assert.equal(upcoming.periods.after.status, "not-started");
+
+  const running = at("2026-03-12");
+  assert.equal(running.status, "running");
+  assert.equal(running.periods.before.status, "complete");
+  assert.equal(running.periods.before.observedDays, 7);
+  assert.equal(running.periods.during.status, "in-progress");
+  assert.equal(running.periods.during.observedDays, 3);
+  assert.equal(running.periods.after.status, "not-started");
+
+  const firstDayAfter = at("2026-03-21");
+  assert.equal(firstDayAfter.status, "ended");
+  assert.equal(firstDayAfter.periods.during.status, "complete");
+  assert.equal(firstDayAfter.periods.during.observedDays, 11);
+  assert.equal(firstDayAfter.periods.after.status, "in-progress");
+  assert.equal(firstDayAfter.periods.after.observedDays, 1);
+
+  const fullyObserved = at("2026-03-28");
+  assert.equal(fullyObserved.periods.after.status, "complete");
+  assert.equal(fullyObserved.periods.after.observedDays, 7);
+});
+
+test("each promotion period counts page views and the four funnel completions, with inclusive edges", () => {
+  const window = promotionComparisonWindows([promo("Spring filing", "2026-03-10", "2026-03-20")])[0]!;
+  const rows = [
+    { day: "2026-03-02", name: "page.home", count: 99 }, // just before the before period
+    { day: "2026-03-03", name: "page.home", count: 10 },
+    { day: "2026-03-04", name: "page.services", count: 2 },
+    { day: "2026-03-09", name: "page.home", count: 3 },
+    { day: "2026-03-10", name: "page.home", count: 20 },
+    { day: "2026-03-10", name: "booking.submitted", count: 1 },
+    { day: "2026-03-11", name: "quote.requested", count: 2 },
+    { day: "2026-03-20", name: "tracking.lookup", count: 3 },
+    { day: "2026-03-20", name: "refund.calculated", count: 4 },
+    { day: "2026-03-21", name: "page.home", count: 7 },
+    { day: "2026-03-21", name: "booking.submitted", count: 5 },
+    { day: "2026-03-27", name: "page.pricing", count: 8 },
+    { day: "2026-03-28", name: "page.home", count: 100 }, // just after the after period
+    { day: "2026-03-10", name: "event.retired", count: 50 }, // not a tracked name
+  ];
+  const [comparison] = summarizePromotionComparisons(rows, [window], "2026-04-01");
+  assert.ok(comparison);
+  assert.equal(comparison.periods.before.pageViews, 15);
+  assert.equal(comparison.periods.during.pageViews, 20);
+  assert.equal(comparison.periods.after.pageViews, 15);
+  const page = (period: "before" | "during" | "after", path: string) =>
+    comparison.periods[period].pages.find((item) => item.path === path)?.count;
+  assert.equal(page("before", "/"), 13);
+  assert.equal(page("before", "/services"), 2);
+  assert.equal(page("during", "/"), 20);
+  assert.equal(page("after", "/pricing"), 8);
+  assert.deepEqual(
+    comparison.periods.before.pages.map((item) => item.path),
+    TRACKED_PAGES.map((item) => item.path),
+    "every tracked page stays listed, including the zeroes",
+  );
+
+  const completion = (period: "before" | "during" | "after", name: string) =>
+    comparison.periods[period].completions.find((item) => item.name === name)?.count;
+  assert.equal(completion("before", "booking.submitted"), 0);
+  assert.equal(completion("during", "booking.submitted"), 1);
+  assert.equal(completion("during", "quote.requested"), 2);
+  assert.equal(completion("during", "tracking.lookup"), 3);
+  assert.equal(completion("during", "refund.calculated"), 4);
+  assert.equal(completion("after", "booking.submitted"), 5);
+  assert.deepEqual(
+    comparison.periods.before.completions.map((item) => item.name),
+    PROMOTION_COMPLETIONS.map((item) => item.name),
+    "every completion stays listed, including the zeroes",
+  );
+  assert.deepEqual(comparison.periods.before.completions.map((item) => item.label), [
+    "Booking requests",
+    "Quote requests",
+    "Tracking lookups",
+    "Refund estimates",
+  ]);
 });
 
 test("the report adds up days, keeps pages and steps apart, and ignores retired names", () => {

@@ -3,6 +3,8 @@
 //
 // Privacy: a count is one number per day. No cookie, IP address, device or account identifier is stored
 // with it, and nothing typed into a form ever becomes part of a name.
+import type { Promotion } from "./business-profile";
+import { addDaysISO, todayISO } from "./business-time";
 
 export type TrackedPage = { path: string; name: string; label: string };
 export type TrackedEvent = { name: string; label: string };
@@ -211,6 +213,22 @@ export function isSameOriginRequest(request: Request): boolean {
 export const ANALYTICS_REPORT_DAYS = 30;
 export const ANALYTICS_RECENT_DAYS = 14;
 
+/** The equal-length look-around on either side of a promotion window. */
+export const PROMOTION_COMPARISON_DAYS = 7;
+
+/** The final action in each funnel: the count that means a journey was completed. */
+export const PROMOTION_COMPLETIONS = [
+  { name: "booking.submitted", label: "Booking requests" },
+  { name: "quote.requested", label: "Quote requests" },
+  { name: "tracking.lookup", label: "Tracking lookups" },
+  { name: "refund.calculated", label: "Refund estimates" },
+] as const;
+
+export type PromotionCompletion = (typeof PROMOTION_COMPLETIONS)[number]["name"];
+export type PromotionPeriod = "before" | "during" | "after";
+export type PromotionStatus = "upcoming" | "running" | "ended";
+export type PromotionPeriodStatus = "not-started" | "in-progress" | "complete";
+
 /**
  * A rate as the report shows it. Whole percents, except at the boundaries: a nonzero rate never
  * rounds down to "0%", a rate below 100% never rounds up to "100%", and a rate above 100% never
@@ -227,6 +245,36 @@ export function formatRate(rate: number | null): string {
 }
 
 export type CounterRow = { day: string; name: string; count: number };
+
+export type PromotionPeriodRange = { from: string; to: string; days: number };
+
+export type PromotionComparisonWindow = {
+  key: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  periods: Record<PromotionPeriod, PromotionPeriodRange>;
+};
+
+export type PromotionPeriodSummary = PromotionPeriodRange & {
+  /** How much of the period has happened by today. */
+  status: PromotionPeriodStatus;
+  /** Days with counts available: 0 before it starts, elapsed days while it runs, all days once it ends. */
+  observedDays: number;
+  pageViews: number;
+  /** One row per tracked public page, in the report's usual order. */
+  pages: Array<{ path: string; name: string; label: string; count: number }>;
+  completions: Array<{ name: PromotionCompletion; label: string; count: number }>;
+};
+
+export type PromotionComparison = {
+  key: string;
+  title: string;
+  startsOn: string;
+  endsOn: string;
+  status: PromotionStatus;
+  periods: Record<PromotionPeriod, PromotionPeriodSummary>;
+};
 
 export type FunnelStepSummary = {
   name: string;
@@ -304,6 +352,121 @@ export function summarizeCounters(rows: readonly CounterRow[]): AnalyticsSummary
     }),
     days: [...byDay.entries()].map(([day, counts]) => ({ day, ...counts })).sort((a, b) => (a.day < b.day ? 1 : -1)),
   };
+}
+
+/**
+ * The dated promotion windows the comparison can use. A promotion needs both dates: an empty side is
+ * still shown on the site, but has no fixed boundary to compare seven days against.
+ */
+export function promotionComparisonWindows(promotions: readonly Promotion[]): PromotionComparisonWindow[] {
+  return promotions.flatMap((promotion, index) => {
+    if (!promotion.startsOn || !promotion.endsOn || promotion.endsOn < promotion.startsOn) return [];
+    const beforeFrom = addDaysISO(promotion.startsOn, -PROMOTION_COMPARISON_DAYS);
+    const afterFrom = addDaysISO(promotion.endsOn, 1);
+    return [{
+      key: `${index}:${promotion.startsOn}:${promotion.endsOn}`,
+      title: promotion.title,
+      startsOn: promotion.startsOn,
+      endsOn: promotion.endsOn,
+      periods: {
+        before: { from: beforeFrom, to: addDaysISO(promotion.startsOn, -1), days: PROMOTION_COMPARISON_DAYS },
+        during: { from: promotion.startsOn, to: promotion.endsOn, days: periodDays(promotion.startsOn, promotion.endsOn) },
+        after: { from: afterFrom, to: addDaysISO(promotion.endsOn, PROMOTION_COMPARISON_DAYS), days: PROMOTION_COMPARISON_DAYS },
+      },
+    }];
+  });
+}
+
+/** The one query range that covers every part of every comparison, or null when there is nothing dated. */
+export function promotionComparisonRange(
+  windows: ReadonlyArray<PromotionComparisonWindow>,
+): { from: string; to: string } | null {
+  if (windows.length === 0) return null;
+  return {
+    from: windows.reduce((from, window) => (window.periods.before.from < from ? window.periods.before.from : from), windows[0]!.periods.before.from),
+    to: windows.reduce((to, window) => (window.periods.after.to > to ? window.periods.after.to : to), windows[0]!.periods.after.to),
+  };
+}
+
+/** The query range for the comparison, limited to days that have happened; null when nothing has started. */
+export function promotionComparisonQueryRange(
+  range: { from: string; to: string } | null,
+  today: string,
+): { from: string; to: string } | null {
+  if (!range || range.from > today) return null;
+  return { from: range.from, to: range.to > today ? today : range.to };
+}
+
+/** Inclusive calendar days between two ISO dates; both bounds are counted. */
+function periodDays(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+/** Adds page views and the four final funnel actions to each of a promotion's three periods. */
+export function summarizePromotionComparisons(
+  rows: readonly CounterRow[],
+  windows: ReadonlyArray<PromotionComparisonWindow>,
+  today: string = todayISO(),
+): PromotionComparison[] {
+  const pageIndex = new Map<string, number>(TRACKED_PAGES.map((page, index) => [page.name, index]));
+  const completionIndex = new Map<string, number>(PROMOTION_COMPLETIONS.map((event, index) => [event.name, index]));
+  return windows.map((window) => {
+    const periods: Record<PromotionPeriod, PromotionPeriodSummary> = {
+      before: emptyPromotionPeriod(window.periods.before, today),
+      during: emptyPromotionPeriod(window.periods.during, today),
+      after: emptyPromotionPeriod(window.periods.after, today),
+    };
+    for (const row of rows) {
+      if (!isTrackedName(row.name)) continue;
+      for (const key of ["before", "during", "after"] as const) {
+        const period = periods[key];
+        if (row.day < period.from || row.day > period.to) continue;
+        const page = pageIndex.get(row.name);
+        if (page !== undefined) {
+          period.pageViews += row.count;
+          period.pages[page]!.count += row.count;
+        }
+        const completion = completionIndex.get(row.name);
+        if (completion !== undefined) period.completions[completion]!.count += row.count;
+        break;
+      }
+    }
+    const status: PromotionStatus = today < window.startsOn ? "upcoming" : today <= window.endsOn ? "running" : "ended";
+    return { ...window, status, periods };
+  });
+}
+
+/** Whether any promotion comparison has a count to show; the view uses it to explain an all-zero comparison. */
+export function hasPromotionComparisonCounts(comparisons: ReadonlyArray<PromotionComparison>): boolean {
+  return comparisons.some((comparison) =>
+    (Object.keys(comparison.periods) as PromotionPeriod[]).some(
+      (key) => comparison.periods[key].pageViews > 0 || comparison.periods[key].completions.some((completion) => completion.count > 0),
+    ),
+  );
+}
+
+function emptyPromotionPeriod(range: PromotionPeriodRange, today: string): PromotionPeriodSummary {
+  const status = periodStatus(range, today);
+  return {
+    ...range,
+    status,
+    observedDays: observedDays(range, today),
+    pageViews: 0,
+    pages: TRACKED_PAGES.map(({ path, name, label }) => ({ path, name, label, count: 0 })),
+    completions: PROMOTION_COMPLETIONS.map(({ name, label }) => ({ name, label, count: 0 })),
+  };
+}
+
+function periodStatus(range: PromotionPeriodRange, today: string): PromotionPeriodStatus {
+  if (today < range.from) return "not-started";
+  if (today > range.to) return "complete";
+  return "in-progress";
+}
+
+function observedDays(range: PromotionPeriodRange, today: string): number {
+  if (today < range.from) return 0;
+  if (today >= range.to) return range.days;
+  return periodDays(range.from, today);
 }
 
 /** True when any funnel entry, step or failure was counted; otherwise the report shows a short note, not zeros. */

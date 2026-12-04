@@ -4,9 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { summarizeCounters, type CounterRow } from "../src/lib/analytics";
+import { promotionComparisonWindows, summarizeCounters, summarizePromotionComparisons, type CounterRow } from "../src/lib/analytics";
 import { ButtonTapsView } from "../src/app/admin/analytics/ButtonTapsView";
 import { FunnelView } from "../src/app/admin/analytics/FunnelView";
+import { PromotionComparisonView } from "../src/app/admin/analytics/PromotionComparisonView";
 
 // The test runner compiles TSX with the classic runtime while the app uses Next's automatic runtime;
 // shared server components therefore expect a React global when rendered here.
@@ -46,6 +47,84 @@ test("the funnel view says so when only pages or taps were counted", () => {
   const text = textOf(html);
   assert.match(text, /No funnel entries, steps or failures have been counted in this period yet\./);
   assert.equal(text.includes("Booking"), false);
+});
+
+test("the promotion view compares pages and completions across its three periods", () => {
+  const windows = promotionComparisonWindows([
+    { title: "Spring filing", text: "Save on filing.", startsOn: "2026-03-10", endsOn: "2026-03-20" },
+  ]);
+  const comparisons = summarizePromotionComparisons(
+    [
+      { day: "2026-03-03", name: "page.home", count: 10 },
+      { day: "2026-03-04", name: "page.services", count: 4 },
+      { day: "2026-03-10", name: "page.home", count: 22 },
+      { day: "2026-03-10", name: "booking.submitted", count: 3 },
+      { day: "2026-03-20", name: "quote.requested", count: 2 },
+      { day: "2026-03-21", name: "page.pricing", count: 7 },
+      { day: "2026-03-21", name: "tracking.lookup", count: 1 },
+    ],
+    windows,
+    "2026-04-01",
+  );
+  const html = markup(React.createElement(PromotionComparisonView, { comparisons }));
+
+  const text = textOf(html);
+
+  assert.match(text, /Spring filing/);
+  assert.match(text, /Promotion window: Mar 10, 2026 – Mar 20, 2026/);
+  assert.match(text, /7 days before/);
+  assert.match(text, /During promotion/);
+  assert.match(text, /7 days after/);
+  assert.match(text, /Page views 14 2 per day 22 2 per day 7 1 per day/);
+  assert.match(text, /Pages/);
+  assert.match(text, /Home 10 1.4 per day 22 2 per day 0 0 per day/);
+  assert.match(text, /Pricing 0 0 per day 0 0 per day 7 1 per day/);
+  assert.match(text, /Completions/);
+  assert.match(text, /Booking requests 0 0 per day 3 0.3 per day 0 0 per day/);
+  assert.match(text, /Booking requests/);
+  assert.match(text, /Quote requests/);
+  assert.match(text, /Tracking lookups/);
+  assert.match(text, /Refund estimates/);
+  assert.match(text, /2 per day/);
+  assert.match(text, /Mar 3, 2026 – Mar 9, 2026/);
+  assert.match(text, /Mar 21, 2026 – Mar 27, 2026/);
+  assert.equal(text.includes("No counts have been recorded"), false);
+});
+
+test("the promotion view marks a running window and averages only the elapsed days", () => {
+  const windows = promotionComparisonWindows([
+    { title: "Spring filing", text: "Save on filing.", startsOn: "2026-03-10", endsOn: "2026-03-20" },
+  ]);
+  const comparisons = summarizePromotionComparisons(
+    [{ day: "2026-03-10", name: "page.home", count: 22 }],
+    windows,
+    "2026-03-12",
+  );
+  const text = textOf(markup(React.createElement(PromotionComparisonView, { comparisons })));
+
+  assert.match(text, /Running/);
+  assert.match(text, /3 of 11 days so far/);
+  assert.match(text, /Page views 0 0 per day 22 7.3 per day so far — Not started/);
+  assert.match(text, /Not started/);
+});
+
+test("the promotion view explains that an undated promotion cannot be compared", () => {
+  const html = markup(React.createElement(PromotionComparisonView, { comparisons: [], skippedPromotions: 1 }));
+  const text = textOf(html);
+  assert.match(text, /No promotion has both a first and last day yet/);
+  assert.match(text, /One promotion is waiting for both dates, with the end on or after the start/);
+});
+
+test("the promotion view names promotions it skipped when other promotions are shown", () => {
+  const windows = promotionComparisonWindows([
+    { title: "Spring filing", text: "Save on filing.", startsOn: "2026-03-10", endsOn: "2026-03-20" },
+  ]);
+  const comparisons = summarizePromotionComparisons([], windows, "2026-04-01");
+  const text = textOf(
+    markup(React.createElement(PromotionComparisonView, { comparisons, skippedPromotions: 2 })),
+  );
+  assert.match(text, /2 promotions are not compared/);
+  assert.match(text, /Add the missing dates in Business settings to include them/);
 });
 
 test("the button-tap table names the surface and keeps each count separate", () => {

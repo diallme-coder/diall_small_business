@@ -4,13 +4,20 @@ import { StatCard } from "@/components/shell/StatCard";
 import {
   ANALYTICS_RECENT_DAYS,
   ANALYTICS_REPORT_DAYS,
+  promotionComparisonQueryRange,
+  promotionComparisonRange,
+  promotionComparisonWindows,
   summarizeCounters,
+  summarizePromotionComparisons,
+  type CounterRow,
 } from "@/lib/analytics";
 import { requirePermission } from "@/lib/auth";
+import { getBusiness } from "@/lib/business-settings";
 import { addDaysISO, formatBusinessDateISO, todayISO } from "@/lib/business-time";
 import { db } from "@/lib/db";
 import { ButtonTapsView } from "./ButtonTapsView";
 import { FunnelView } from "./FunnelView";
+import { PromotionComparisonView } from "./PromotionComparisonView";
 
 export const metadata: Metadata = { title: "Site analytics" };
 export const dynamic = "force-dynamic";
@@ -20,12 +27,27 @@ export default async function AdminAnalyticsPage() {
 
   const today = todayISO();
   const from = addDaysISO(today, -(ANALYTICS_REPORT_DAYS - 1));
-  const rows = await db.analyticsCounter.findMany({
-    where: { day: { gte: from, lte: today } },
-    select: { day: true, name: true, count: true },
-    orderBy: { day: "desc" },
-  });
+  const business = await getBusiness();
+  const promotionWindows = promotionComparisonWindows(business.promotions);
+  const promotionRange = promotionComparisonRange(promotionWindows);
+  const promotionQuery = promotionComparisonQueryRange(promotionRange, today);
+  const skippedPromotions = business.promotions.length - promotionWindows.length;
+  const [rows, promotionRows] = await Promise.all([
+    db.analyticsCounter.findMany({
+      where: { day: { gte: from, lte: today } },
+      select: { day: true, name: true, count: true },
+      orderBy: { day: "desc" },
+    }),
+    promotionQuery
+      ? db.analyticsCounter.findMany({
+          where: { day: { gte: promotionQuery.from, lte: promotionQuery.to } },
+          select: { day: true, name: true, count: true },
+          orderBy: { day: "asc" },
+        })
+      : Promise.resolve([] as CounterRow[]),
+  ]);
   const summary = summarizeCounters(rows);
+  const promotionComparisons = summarizePromotionComparisons(promotionRows, promotionWindows, today);
   const actionCounts = summary.funnels.flatMap((funnel) => funnel.actions);
   const countOf = (name: string) => actionCounts.find((action) => action.name === name)?.count ?? 0;
   const views = summary.pages.reduce((sum, page) => sum + page.count, 0);
@@ -35,8 +57,18 @@ export default async function AdminAnalyticsPage() {
     <div className="space-y-8">
       <PageHeader
         title="Site analytics"
-        description={`Totals for the last ${ANALYTICS_REPORT_DAYS} days, counted on our own server. No cookies, no visitor identifiers, and nothing typed into a form is stored.`}
+        description={`Totals for the last ${ANALYTICS_REPORT_DAYS} days, counted on our own server. Promotion windows compare seven days before and after each dated promotion. No cookies, no visitor identifiers, and nothing typed into a form is stored.`}
       />
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-bold text-ink">Promotion windows</h2>
+        <p className="text-sm text-ink-muted">
+          Page views and completions for seven days before, the whole promotion, and seven days after. Totals sit above
+          a daily average, so a longer promotion is not mistaken for a bigger one. A partially elapsed window averages
+          only the days that have happened so far.
+        </p>
+        <PromotionComparisonView comparisons={promotionComparisons} skippedPromotions={skippedPromotions} />
+      </section>
 
       {summary.total === 0 ? (
         <EmptyState title={`No counts in the last ${ANALYTICS_REPORT_DAYS} days yet`}>
