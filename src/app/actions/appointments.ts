@@ -239,7 +239,7 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
     return fail("Please check the highlighted fields.", { service: "We are not taking bookings for this service right now. Please call us." });
   }
   const slot = findBookableSlot(input.date, input.time, new Date(), scheduleOf(business), input.service, await bookingsOn(input.date));
-  if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." });
+  if (!slot) return fail("Please check the highlighted fields.", { time: "That time is not available. Please choose another." }, "no_slots");
 
   const confirmation = ok({ service: input.service, startsAtISO: slot.startsAt.toISOString() }, "Appointment requested.");
   if (isHoneypotFilled(fields)) return confirmation; // a bot sees the same success and nothing is saved
@@ -269,7 +269,13 @@ export async function bookAppointment(formData: FormData): Promise<ActionResult<
     smsOptIn: Boolean(consentPhone),
     smsOptInPhone: consentPhone,
   });
-  if (outcome.kind !== "created") return fail(OUTCOME_MESSAGES[outcome.kind], outcome.kind === "full" ? { time: OUTCOME_MESSAGES.full } : undefined);
+  if (outcome.kind !== "created") {
+    return fail(
+      OUTCOME_MESSAGES[outcome.kind],
+      outcome.kind === "full" ? { time: OUTCOME_MESSAGES.full } : undefined,
+      outcome.kind === "full" ? "no_slots" : undefined,
+    );
+  }
 
   const signedIn = await getCurrentUser();
   await logActivity({
