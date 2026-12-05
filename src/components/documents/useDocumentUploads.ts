@@ -17,7 +17,7 @@ export type UploadItem = {
   uploaded: boolean;
 };
 
-export type UploadOptions = { category: DocumentCategory; taxYear: string; customerId?: string };
+export type UploadOptions = { category: DocumentCategory; taxYear: string; customerId?: string; token?: string };
 
 /** The problem with a file, or null when it may be uploaded. The server re-checks everything. */
 function checkFile(file: File): string | null {
@@ -65,7 +65,9 @@ export function useDocumentUploads(options: UploadOptions, onFinished: () => voi
 
   async function confirm(item: UploadItem, documentId: string) {
     patch(item.id, { stage: "confirming", progress: 100 });
-    const confirmed = await postJson(`/api/documents/${documentId}/confirm`, {});
+    const confirmed = options.token
+      ? await postJson(`/api/guest/documents/${documentId}/confirm`, { token: options.token })
+      : await postJson(`/api/documents/${documentId}/confirm`, {});
     if (confirmed.ok) patch(item.id, { stage: "done" });
     else patch(item.id, { stage: "error", error: confirmed.error });
   }
@@ -73,14 +75,18 @@ export function useDocumentUploads(options: UploadOptions, onFinished: () => voi
   async function uploadOne(item: UploadItem) {
     if (item.uploaded && item.documentId) return confirm(item, item.documentId);
     patch(item.id, { stage: "uploading", progress: 0, error: undefined });
-    const issued = await postJson<{ documentId: string; uploadUrl: string }>("/api/documents/upload-url", {
-      fileName: item.file.name,
-      contentType: item.file.type,
-      sizeBytes: item.file.size,
-      category: options.category,
-      ...(options.taxYear ? { taxYear: Number(options.taxYear) } : {}),
-      ...(options.customerId ? { customerId: options.customerId } : {}),
-    });
+    const issued = await postJson<{ documentId: string; uploadUrl: string }>(
+      options.token ? "/api/guest/documents/upload-url" : "/api/documents/upload-url",
+      {
+        fileName: item.file.name,
+        contentType: item.file.type,
+        sizeBytes: item.file.size,
+        category: options.category,
+        ...(options.taxYear ? { taxYear: Number(options.taxYear) } : {}),
+        ...(options.token ? { token: options.token } : {}),
+        ...(options.customerId && !options.token ? { customerId: options.customerId } : {}),
+      },
+    );
     if (!issued.ok) return patch(item.id, { stage: "error", error: issued.error });
 
     const putError = await putFile(issued.data.uploadUrl, item.file, (progress) => patch(item.id, { progress }));

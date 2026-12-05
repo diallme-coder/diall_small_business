@@ -11,6 +11,7 @@ import { APPOINTMENT_SERVICE, APPOINTMENT_STATUS } from "@/lib/status-display";
 import { AppointmentEditor } from "./_components/AppointmentEditor";
 import { ConfirmMatchButton } from "./_components/ConfirmMatchButton";
 import { NewAppointmentForm } from "./_components/NewAppointmentForm";
+import { PhoneOptOutClearButton } from "./_components/PhoneOptOutClearButton";
 
 export const metadata: Metadata = { title: "Appointments" };
 export const dynamic = "force-dynamic";
@@ -33,6 +34,10 @@ export default async function AdminAppointmentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   await requireStaff();
+  // The route needs both the auth token and the canonical public origin; tell staff when sync is off.
+  const twilioWebhookReady = Boolean(
+    process.env.TWILIO_AUTH_TOKEN?.trim() && process.env.NEXT_PUBLIC_SITE_URL?.trim(),
+  );
   const params = await searchParams;
   const today = todayISO();
   const customerId = firstString(params.customerId);
@@ -47,7 +52,7 @@ export default async function AdminAppointmentsPage({
     ...(customerId ? { customerId } : {}),
   };
 
-  const [appointments, customers, filteredCustomer] = await Promise.all([
+  const [appointments, customers, filteredCustomer, optedOutPhones] = await Promise.all([
     db.appointment.findMany({
       where,
       include: { customer: { select: { firstName: true, lastName: true, phone: true, email: true } } },
@@ -60,7 +65,9 @@ export default async function AdminAppointmentsPage({
       take: CUSTOMER_PICKER_LIMIT,
     }),
     customerId ? db.customer.findUnique({ where: { id: customerId }, select: { firstName: true, lastName: true } }) : null,
+    db.phoneOptOut.findMany({ select: { phone: true }, orderBy: { createdAt: "desc" } }),
   ]);
+  const optedOut = new Set(optedOutPhones.map((row) => row.phone));
 
   return (
     <div className="space-y-8">
@@ -119,6 +126,9 @@ export default async function AdminAppointmentsPage({
                       </div>
                     )}
                     {a.customer.phone && <p className="text-ink-muted">{a.customer.phone}</p>}
+                    {a.smsOptInPhone && optedOut.has(a.smsOptInPhone) && (
+                      <p className="mt-1 text-sm font-medium text-amber-800">Texts stopped by this number</p>
+                    )}
                     {a.customer.email && <p className="text-ink-muted">{a.customer.email}</p>}
                     <p className="text-ink-muted">Language: {a.language}</p>
                     {a.notes && <p className="mt-1 max-w-xs text-ink-muted">Notes: {a.notes}</p>}
@@ -131,6 +141,37 @@ export default async function AdminAppointmentsPage({
             </tbody>
           </table>
         </TableWrap>
+      )}
+
+      {optedOutPhones.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-xl font-bold text-ink">Appointment-text opt-outs</h2>
+          <p className="text-sm text-ink-muted">
+            These numbers are on the local STOP list.{" "}
+            {twilioWebhookReady
+              ? "When the inbound Twilio webhook is configured and pointed at this site, a STOP reply adds a number and an opt-in reply (START or UNSTOP) removes it automatically."
+              : "Automatic sync is off because the Twilio webhook is not fully configured; Twilio replies do not update this list."}{" "}
+            Manual removal is a fallback if an opt-in was missed; Twilio may keep blocking until the customer replies START or UNSTOP.
+          </p>
+          <TableWrap>
+            <table className="w-full min-w-[28rem] text-left text-sm">
+              <thead className="border-b border-line bg-mist text-xs uppercase text-ink-muted">
+                <tr>
+                  <th scope="col" className="px-4 py-3">Number</th>
+                  <th scope="col" className="px-4 py-3">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {optedOutPhones.map((row) => (
+                  <tr key={row.phone} className="border-b border-line last:border-0">
+                    <td className="px-4 py-3 font-semibold tabular-nums">{row.phone}</td>
+                    <td className="px-4 py-3"><PhoneOptOutClearButton phone={row.phone} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </section>
       )}
 
       <NewAppointmentForm

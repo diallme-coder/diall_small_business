@@ -28,7 +28,7 @@ Next.js 15 (App Router, `src/`), React 19, TypeScript (strict), Tailwind CSS v4,
 ## Cross-unit components (exact paths and default-less named exports)
 - `@/components/booking/BookingForm` → `export function BookingForm()` (client) — services Tax Consultation / Tax Filing / Business Tax Services; fields name, phone, email, date, preferred time.
 - `@/components/refund/RefundEstimator` → `export function RefundEstimator()` (client).
-- `@/components/documents/UploadPortal` → `export function UploadPortal()` (client; signed-in only — renders inside dashboard).
+- `@/components/documents/UploadPortal` → `export function UploadPortal({ customerId, token }: { customerId?: string; token?: string })` (client; signed-in customer, staff, or a guest link).
 - `@/components/documents/UploadPortalTeaser` → `export function UploadPortalTeaser()` (server-safe; for the home page: what you can upload, accepted files, CTA to sign in / dashboard).
 - `@/components/shipping/TrackingForm` → `export function TrackingForm({ compact }: { compact?: boolean })` (client).
 - `@/components/shipping/QuoteCalculator` → `export function QuoteCalculator()` (client; instant estimate + "request exact quote").
@@ -38,10 +38,10 @@ Next.js 15 (App Router, `src/`), React 19, TypeScript (strict), Tailwind CSS v4,
 - `@/components/shell/DashboardNav`, `@/components/shell/AdminNav` (U6).
 
 ## Route map
-Public: `/` home · `/services` · `/pricing` · `/book` · `/refund-estimator` · `/track` · `/quote` · `/contact` · `/faq` · `/privacy` · `/terms` · `/sign-in` · `/sign-up`
+Public: `/` home · `/services` · `/pricing` · `/book` · `/refund-estimator` · `/track` · `/quote` · `/contact` · `/faq` · `/privacy` · `/terms` · `/sign-in` · `/sign-up` · `/access/[token]` (staff-issued guest link; noindex, never in the sitemap)
 Customer (`/dashboard`): overview · `appointments` · `documents` · `invoices` (pay, receipts) · `shipments`
-Admin (`/admin`, STAFF/ADMIN): reports · `customers` (add/edit/delete) · `appointments` · `tax-clients` (document status, return status) · `shipping` (create, track, labels) · `billing` (invoice & receipt generator, PDF/print) · `inbox` (quotes, messages, newsletter) · `analytics` (site totals, ADMIN)
-API: `POST /api/documents/upload-url` · `POST /api/documents/[id]/confirm` · `GET /api/documents/[id]/download` · `POST /api/checkout` · `POST /api/stripe/webhook` · `GET /api/receipts/[id]` (PDF) · `GET /api/labels/[id]` (PDF) · `POST /api/analytics` (one counted page or step) · `GET /api/cron/{sessions,appointments}` (CRON_SECRET)
+Admin (`/admin`, STAFF/ADMIN): reports · `reports/sales-tax` (tax collected and reversals, CSV export) · `customers` (add/edit/delete) · `appointments` · `tax-clients` (document status, return status) · `shipping` (create, track, labels) · `billing` (invoice & receipt generator, PDF/print) · `inbox` (quotes, messages, newsletter) · `analytics` (site totals and dated promotion windows, ADMIN)
+API: `POST /api/documents/upload-url` · `POST /api/documents/[id]/confirm` · `GET /api/documents/[id]/download` · `POST /api/checkout` · `POST /api/stripe/webhook` · `GET /api/receipts/[id]` (PDF) · `GET /api/labels/[id]` (PDF) · `POST /api/guest/checkout` · `POST /api/guest/documents/upload-url` · `POST /api/guest/documents/[id]/confirm` (all three: guest link token) · `POST /api/twilio/sms` (Twilio signature) · `GET /api/admin/reports/sales-tax/export` (staff CSV) · `POST /api/analytics` (one counted page or step; same-origin only) · `GET /api/cron/{sessions,appointments}` (CRON_SECRET)
 
 
 ## Shared modules
@@ -66,17 +66,29 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/http.ts` | `jsonResponse`, `jsonError` for route handlers (always `no-store`) | no |
 | `src/lib/pdf/text.ts` | `toWinAnsi`, `wrapText` for pdf-lib | yes |
 | `src/lib/rate-limit.ts` | `recordHitAndCheckLimit`, `clientIp` | no |
-| `src/lib/analytics.ts` | Counted pages, funnel steps and button taps, `pageviewName`, `isTrackedName`, `trackingRefused`, `summarizeCounters` | yes |
-| `src/lib/analytics-store.ts` | `recordAnalytics` (one daily counter; never throws) | no |
-| `src/lib/analytics-client.ts` | `trackPageview`, `trackEvent` (beacon to `/api/analytics`) | yes (browser) |
-| `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `openObject` (download stream), `deleteObject` | no |
+| `src/lib/analytics.ts` | Counted pages, form starts, funnel steps, fixed failure reasons and button taps; `pageviewName`, `isTrackedName`, `trackingRefused`, `isSameOriginRequest`, `formatRate`, `summarizeCounters`, `hasFunnelCounts`, `promotionComparisonWindows`, `promotionComparisonRange`, `promotionComparisonQueryRange`, `summarizePromotionComparisons` | yes |
+| `src/lib/analytics-store.ts` | `recordAnalytics` (one daily counter; returns false and logs when the write fails) | no |
+| `src/lib/analytics-client.ts` | `trackPageview`, `trackEvent` (beacon to `/api/analytics`; logs a count it could not send) | yes (browser) |
+| `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `readObjectBytes` (whole file for checks), `openObject` (download stream), `deleteObject` | no |
+| `src/lib/image-dimensions.ts` | `imageDimensions` reads a JPG, PNG or WebP header's pixel size when an upload is confirmed | yes |
+| `src/lib/document-upload.ts` | One presign-and-confirm pipeline for signed-in and guest uploads: `documentUploadFields`, `prepareDocumentUpload`, `confirmDocumentUpload` | no |
+| `src/lib/invoice-checkout.ts` | `findInvoiceForCustomer`, `startInvoiceCheckout` (reuses a session only for the flow that created it; any other open session is closed first, and the request is refused if that cannot be confirmed) | no |
+| `src/lib/guest-links.ts` | `generateGuestLinkToken`, `guestLinkTokenHash`, `guestLinkUrl`, `resolveGuestLink` for staff-issued bearer links | no |
+| `src/lib/guest-link-rules.ts` | Client-safe token format, expiry and day-label rules for those links | yes |
+| `src/lib/phone-opt-outs.ts` | `addPhoneOptOut`, `removePhoneOptOut` (the local STOP mirror) | no |
+| `src/lib/twilio-webhook.ts` | Twilio signature check, opt-out keyword and `OptOutType` parsing, webhook URL | no |
+| `src/lib/sales-tax-report.ts` | Sales-tax and reversal report math, period resolution, ledger and CSV | yes |
+| `src/lib/sales-tax-report-data.ts` | Loads a report period's sales and reversals from the database | no |
+| `src/lib/csv.ts` | `csvCell`, `csvRow`, `csvDocument` with a spreadsheet-formula guard | yes |
 
 ## Security notes
 - **Rate limiting:** `isRateLimited` was renamed `recordHitAndCheckLimit` (same signature). The client IP is `x-real-ip`, else the last `x-forwarded-for` entry (the one our proxy appended; earlier entries are client-controlled). Expired keys are pruned and the map is capped at 10,000 keys.
 - **Content-Security-Policy** is built in `next.config.ts`. Set `NEXT_PUBLIC_CLERK_FAPI_URL` (the Clerk Frontend API URL, e.g. `https://clerk.yourdomain.com`) so Clerk scripts, requests and frames are allowed on your own domain. New third-party scripts, frames or API hosts must be added there.
+- **Analytics counts:** `POST /api/analytics` refuses a request whose `Origin` is another origin or whose `Sec-Fetch-Site` is `cross-site`/`same-site` with 403 before reading the body, so a page elsewhere cannot inflate the totals behind the funnel rates. The browser's `Host` (or the last `X-Forwarded-Host` value behind a proxy) decides the site, because Next's `request.url` uses the configured hostname and would reject a preview or self-hosted name; `X-Forwarded-Proto: https` also refuses an `http` Origin, but an https page is accepted when Next reports the backend connection as http. A failed counter write is logged under "Analytics: could not count" and answers 503 rather than a misleading 204; a beacon cannot read that reply, so 403/503 shows in server logs and monitoring. Requests with neither header are server-style callers that can forge headers anyway; the per-address limiter (120/min) is the bound there.
 - **ADMIN_EMAILS** promotes on every sign-in but never demotes. Removing an email from the list does not change an existing admin; demote by changing the user's role in the database.
 - **Sign-in** only creates a user for a verified primary Clerk email. `requireUser()` rejects logins whose customer record is soft-deleted.
 - `/api/labels` is protected by the Clerk middleware like the other APIs.
+- **Guest links:** staff issue a bearer link to a customer with no login. The token is 32 random bytes (base64url); only its SHA-256 hash and its last six characters are stored. Every guest route resolves the token and scopes its query to that link's customer, and a guest upload must carry the same link's id. Expiry, revocation and a soft-deleted customer all resolve to the same 404, and the page carries `noindex` plus an `X-Robots-Tag` header.
 
 ## Appointment fields
 `Appointment.source` (`CUSTOMER` | `GUEST` | `STAFF`) records how it was booked. Guest bookings (website visitors not signed in) store `contactName` and `contactPhone` on the appointment; the guest's note is never shown in a matching customer's dashboard.

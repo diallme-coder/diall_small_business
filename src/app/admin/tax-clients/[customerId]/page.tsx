@@ -10,6 +10,7 @@ import { formatBusinessDateTime } from "@/lib/business-time";
 import { DOCUMENT_CATEGORY, DOCUMENT_STATUS, RETURN_TYPE } from "@/lib/status-display";
 import { UploadPortal } from "@/components/documents/UploadPortal";
 import { DeleteDocumentButton } from "@/components/documents/DeleteDocumentButton";
+import { GuestLinkPanel } from "@/components/guest-links/GuestLinkPanel";
 import { TaxReturnTimeline } from "@/components/documents/TaxReturnTimeline";
 import { CreateTaxReturnForm, ReviewDocumentForm, TaxReturnStatusForm } from "@/components/documents/StaffForms";
 
@@ -26,7 +27,7 @@ export default async function TaxClientPage({ params }: { params: Promise<{ cust
       documents: {
         where: { status: { in: ["RECEIVED", "REVIEWED", "REJECTED"] } },
         orderBy: { createdAt: "desc" },
-        select: { id: true, category: true, taxYear: true, fileName: true, status: true, reviewNote: true, uploadedAt: true },
+        select: { id: true, category: true, taxYear: true, fileName: true, status: true, reviewNote: true, uploadedAt: true, guestLinkId: true },
       },
       taxReturns: { orderBy: [{ taxYear: "desc" }, { createdAt: "desc" }] },
     },
@@ -41,6 +42,8 @@ export default async function TaxClientPage({ params }: { params: Promise<{ cust
         description={[customer.email, customer.phone].filter(Boolean).join(" · ")}
         actions={<Link href="/admin/tax-clients" className="font-semibold text-navy underline">All tax clients</Link>}
       />
+
+      <GuestLinkPanel customerId={customer.id} />
 
       <section aria-labelledby="returns-heading" className="space-y-3">
         <h2 id="returns-heading" className="text-xl font-bold text-ink">Tax returns</h2>
@@ -71,8 +74,9 @@ export default async function TaxClientPage({ params }: { params: Promise<{ cust
                 </p>
                 {d.reviewNote && <p className="mt-1 text-sm text-ink-muted">Note: {d.reviewNote}</p>}
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Badge tone={DOCUMENT_STATUS[d.status].tone}>{DOCUMENT_STATUS[d.status].label}</Badge>
+                {d.guestLinkId && <Badge tone="info">Secure link upload</Badge>}
                 <a href={`/api/documents/${d.id}/download`} className="inline-flex min-h-11 items-center px-3 font-semibold text-navy underline">Download</a>
                 <DeleteDocumentButton documentId={d.id} fileName={d.fileName} />
               </div>
