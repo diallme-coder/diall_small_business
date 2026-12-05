@@ -7,7 +7,7 @@ import { INVOICE_STATUS, PAYMENT_METHOD } from "./status-display";
 
 /** The largest period the report loads, so a mistyped range cannot exhaust the page. */
 export const REPORT_MAX_ROWS = 20_000;
-/** How many detail rows the page prints; the CSV always carries the full period. */
+/** How many detail rows the page prints; the CSV carries every loaded row (up to `REPORT_MAX_ROWS`). */
 export const REPORT_TABLE_LIMIT = 200;
 
 export type ReportPeriod = { from: string; to: string; error: string | null };

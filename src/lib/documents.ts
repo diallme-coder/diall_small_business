@@ -30,6 +30,12 @@ export function documentActorColumns(actor: DocumentActor): { actorUserId: strin
     : { actorUserId: actor.userId ?? null, guestLinkId: actor.guestLinkId ?? null };
 }
 
+/** The Document row's uploader columns for the same actor; a guest upload has no signed-in user. */
+export function documentUploaderColumns(actor: DocumentActor): { uploadedByUserId: string | null; guestLinkId: string | null } {
+  const { actorUserId, guestLinkId } = documentActorColumns(actor);
+  return { uploadedByUserId: actorUserId, guestLinkId };
+}
+
 export function logDocumentAction(documentId: string, actor: DocumentActor, action: DocumentAction, ip: string | null) {
   return db.documentAccessLog.create({
     data: { documentId, ...documentActorColumns(actor), action, ip: ip?.slice(0, 64) ?? null },

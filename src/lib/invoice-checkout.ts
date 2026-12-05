@@ -2,6 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import type { Prisma } from "@prisma/client";
 import { formatTaxRatePercent } from "./billing";
+import { expireCheckoutSession } from "./billing-db";
 import { db } from "./db";
 import { stripe } from "./stripe";
 
@@ -18,7 +19,7 @@ export function findInvoiceForCustomer(invoiceId: string, customerId: string): P
   return db.invoice.findFirst({ where: { id: invoiceId, customerId }, include: checkoutInvoiceInclude });
 }
 
-/** An unfinished session is reused so one invoice never has two live payment pages. */
+/** The invoice's stored session, or null when Stripe no longer knows it. */
 async function findExistingSession(sessionId: string | null) {
   if (!sessionId) return null;
   try {
@@ -46,6 +47,9 @@ export async function startInvoiceCheckout(
     if (existing?.status === "open" && existing.url && existing.success_url === successUrl) {
       return { ok: true, url: existing.url };
     }
+    // One invoice never gets two live payment pages: expire the other flow's session before replacing it,
+    // so an older tab cannot take a second payment or leave the return banner pointing at it.
+    if (existing?.status === "open") await expireCheckoutSession(existing.id);
 
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = invoice.items.map((item) => ({
       quantity: item.quantity,

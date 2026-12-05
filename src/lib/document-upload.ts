@@ -7,10 +7,10 @@ import { clientIp } from "./rate-limit";
 import { deleteObject, headObject, presignUpload, readObjectPrefix } from "./file-storage";
 import { ALLOWED_UPLOAD_TYPES, MAX_UPLOAD_BYTES, isAllowedUploadType, matchesMagicBytes } from "./upload-rules";
 import { sanitizeFileName } from "./file-names";
-import { logDocumentAction, type DocumentActor } from "./documents";
+import { logDocumentAction, documentUploaderColumns, type DocumentActor } from "./documents";
 import { isPlausibleTaxYear } from "@/components/documents/tax-years";
 
-export const MAX_PENDING_PER_CUSTOMER = 40;
+const MAX_PENDING_PER_CUSTOMER = 40;
 const PENDING_WINDOW_MS = 60 * 60 * 1000;
 
 /** The fields both upload forms send; the customer (or guest link) is added by the caller. */
@@ -53,10 +53,7 @@ export async function prepareDocumentUpload({
 
   // Extension comes from the validated type, never from the user's file name.
   const storageKey = `customers/${customer.id}/${randomUUID()}.${ALLOWED_UPLOAD_TYPES[fields.contentType]}`;
-  const uploader =
-    typeof actor === "string"
-      ? { uploadedByUserId: actor, guestLinkId: null }
-      : { uploadedByUserId: actor.userId ?? null, guestLinkId: actor.guestLinkId ?? null };
+  const uploader = documentUploaderColumns(actor);
   const document = await db.document.create({
     data: {
       customerId: customer.id,
