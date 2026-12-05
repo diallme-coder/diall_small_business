@@ -192,9 +192,12 @@ test("clearing a local STOP does not claim Twilio consent was restored", () => {
   for (const source of [action, button, page]) {
     assert.doesNotMatch(source, /Texts allowed again|Allow texts again/);
   }
-  assert.match(action, /customer must reply START/);
-  assert.match(button, /customer must reply START/);
-  assert.match(page, /Twilio keeps blocking until the customer replies START/);
+  for (const source of [action, button]) {
+    assert.match(source, /If Twilio still blocks the number, the customer must reply START or UNSTOP/);
+  }
+  assert.match(page, /When the inbound Twilio webhook is configured/);
+  assert.match(page, /Automatic sync is off because the Twilio webhook is not fully configured/);
+  assert.match(page, /Twilio may keep blocking until the customer replies START or UNSTOP/);
 });
 
 test("booking consent binds the exact typed line and only inherits WhatsApp for the same customer line", () => {

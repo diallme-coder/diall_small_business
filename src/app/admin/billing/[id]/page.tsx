@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { InvoiceActions } from "@/components/billing/InvoiceActions";
 import { InvoiceEmailButtons } from "@/components/billing/InvoiceEmailButtons";
+import { GuestLinkPanel } from "@/components/guest-links/GuestLinkPanel";
 import { PrintButton } from "@/components/billing/PrintButton";
 import { PrintableReceipt } from "@/components/billing/PrintableReceipt";
 import { ResolvePartialDispute } from "@/components/billing/ResolvePartialDispute";
@@ -53,12 +54,15 @@ export default async function AdminInvoicePage({ params }: { params: Promise<{ i
           <div className="mb-6 space-y-3">
             {!invoice.customer.user && (
               <Notice tone="warning">
-                This customer has no online login yet, so they cannot pay online. They can sign up with {invoice.customer.email ?? "the email on their record (none saved)"}, or you can record an in-store payment.
+                This customer has no online login. Create a secure link below so they can pay this invoice and upload tax documents without an account, or record an in-store payment.
               </Notice>
             )}
             <InvoiceActions invoiceId={invoice.id} invoiceNumber={invoice.number} status="OPEN" />
           </div>
         )}
+        <div className="mb-6">
+          <GuestLinkPanel customerId={invoice.customerId} invoiceId={invoice.id} />
+        </div>
         {invoice.status === "PAID" && (
           <div className="mb-6 space-y-3">
             {invoice.refundedCents > 0 && (

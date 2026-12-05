@@ -34,6 +34,10 @@ export default async function AdminAppointmentsPage({
   searchParams: Promise<SearchParams>;
 }) {
   await requireStaff();
+  // The route needs both the auth token and the canonical public origin; tell staff when sync is off.
+  const twilioWebhookReady = Boolean(
+    process.env.TWILIO_AUTH_TOKEN?.trim() && process.env.NEXT_PUBLIC_SITE_URL?.trim(),
+  );
   const params = await searchParams;
   const today = todayISO();
   const customerId = firstString(params.customerId);
@@ -143,7 +147,11 @@ export default async function AdminAppointmentsPage({
         <section className="space-y-3">
           <h2 className="text-xl font-bold text-ink">Appointment-text opt-outs</h2>
           <p className="text-sm text-ink-muted">
-            These numbers replied STOP. Removing one clears only this site's list; Twilio keeps blocking until the customer replies START.
+            These numbers are on the local STOP list.{" "}
+            {twilioWebhookReady
+              ? "When the inbound Twilio webhook is configured and pointed at this site, a STOP reply adds a number and an opt-in reply (START or UNSTOP) removes it automatically."
+              : "Automatic sync is off because the Twilio webhook is not fully configured; Twilio replies do not update this list."}{" "}
+            Manual removal is a fallback if an opt-in was missed; Twilio may keep blocking until the customer replies START or UNSTOP.
           </p>
           <TableWrap>
             <table className="w-full min-w-[28rem] text-left text-sm">

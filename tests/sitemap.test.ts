@@ -8,7 +8,8 @@ import { SITE_RELEASE_DATE_ISO, SITEMAP_PATHS, sitemapEntries } from "../src/lib
 const SITE_ROOT = join(process.cwd(), "src", "app", "(site)");
 const SETTINGS_MODIFIED = new Date("2026-12-03T12:00:00.000Z");
 const RELEASE_MODIFIED = new Date(SITE_RELEASE_DATE_ISO);
-const PRIVATE_PATHS = ["/admin", "/dashboard", "/sign-in", "/sign-up", "/staff-mfa", "/unsubscribe"];
+const PRIVATE_PATHS = ["/admin", "/dashboard", "/sign-in", "/sign-up", "/staff-mfa", "/unsubscribe", "/access"];
+const NOINDEX_PUBLIC_PATHS = new Set(["/unsubscribe", "/access/[token]"]);
 
 /** Every page under the public route group, as a URL path. */
 function publicPagePaths(dir = SITE_ROOT): string[] {
@@ -24,8 +25,8 @@ function publicPagePaths(dir = SITE_ROOT): string[] {
 const listedPaths = SITEMAP_PATHS.map((page) => page.path);
 
 test("the sitemap lists every indexable public page, including package tracking", () => {
-  // /unsubscribe is public but deliberately noindex, so it is the one page left out.
-  const expected = publicPagePaths().filter((path) => path !== "/unsubscribe");
+  // /unsubscribe and the guest-link page are public but deliberately noindex, so they are left out.
+  const expected = publicPagePaths().filter((path) => !NOINDEX_PUBLIC_PATHS.has(path));
   assert.deepEqual([...listedPaths].sort(), expected.sort());
   assert.ok(listedPaths.includes("/track"), "the header's Track a Package page is missing");
 });

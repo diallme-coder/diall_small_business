@@ -32,7 +32,9 @@ export type SelfGuardedRoute = {
  * - a signed-in session        `getCurrentUser` (customer), `apiUser` (customer or staff, returning the 401/403)
  * - a staff member             `getStaffForApi` (staff, and only behind two-step sign-in)
  * - the CRON_SECRET bearer     `cronRefusal`
+ * - a valid guest link token   `resolveGuestLink`
  * - a Stripe signature         `constructEvent`
+ * - a Twilio signature         `verifyTwilioSignature`
  * - an allowlisted event name  `isTrackedName`
  * - only what staff published  `getAppearance` (the two appearance routes serve a public asset by design)
  *
@@ -43,6 +45,7 @@ export type SelfGuardedRoute = {
  */
 export const SELF_GUARDED_ROUTES: ReadonlyArray<SelfGuardedRoute> = [
   { path: "/api/admin/activity/export", guard: "getStaffForApi" },
+  { path: "/api/admin/reports/sales-tax/export", guard: "getStaffForApi" },
   { path: "/api/admin/chat", guard: "getStaffForApi" },
   { path: "/api/admin/chat/[id]", guard: "getStaffForApi" },
   { path: "/api/analytics", guard: "isTrackedName" },
@@ -57,11 +60,15 @@ export const SELF_GUARDED_ROUTES: ReadonlyArray<SelfGuardedRoute> = [
   { path: "/api/chat/messages", guard: "getCurrentUser" },
   { path: "/api/cron/appointments", guard: "cronRefusal" },
   { path: "/api/cron/sessions", guard: "cronRefusal" },
+  { path: "/api/guest/checkout", guard: "resolveGuestLink" },
+  { path: "/api/guest/documents/[id]/confirm", guard: "resolveGuestLink" },
+  { path: "/api/guest/documents/upload-url", guard: "resolveGuestLink" },
   { path: "/api/images/[id]", guard: "getCurrentUser" },
   { path: "/api/images/[id]/confirm", guard: "getCurrentUser" },
   { path: "/api/images/upload-url", guard: "apiUser" },
   { path: "/api/invoices/[id]", guard: "apiUser" },
   { path: "/api/stripe/webhook", guard: "constructEvent" },
+  { path: "/api/twilio/sms", guard: "verifyTwilioSignature" },
   { path: "/api/workplace/forms/[id]", guard: "getStaffForApi" },
   { path: "/api/workplace/templates/[id]/confirm", guard: "getStaffForApi" },
   { path: "/api/workplace/templates/[id]/file", guard: "getStaffForApi" },

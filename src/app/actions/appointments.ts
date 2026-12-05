@@ -17,6 +17,7 @@ import { db } from "@/lib/db";
 import { emailConfigured } from "@/lib/email";
 import { isSerializationFailure, isUniqueViolation } from "@/lib/prisma-errors";
 import { bookingPhoneConsent, normalizePhone } from "@/lib/phone";
+import { removePhoneOptOut } from "@/lib/phone-opt-outs";
 import { isHoneypotFilled, RATE_LIMIT_MESSAGE, sensitiveSafeText } from "@/lib/public-forms";
 import { recordHitAndCheckLimit } from "@/lib/rate-limit";
 import { email } from "@/lib/validation";
@@ -347,16 +348,16 @@ export async function updateAppointmentStatus(input: {
 }
 
 /**
- * Removes a number from this site's local STOP mirror. Twilio keeps blocking the number until the
- * customer themselves texts START, so this does not restore delivery; the UI must say so.
+ * Removes a number from this site's local STOP mirror. Twilio may keep blocking the number until the
+ * customer themselves texts START or UNSTOP; the inbound webhook normally removes the row
+ * automatically. This manual removal does not restore delivery by itself, so the UI must say so.
  */
 export async function clearPhoneOptOut(phone: string): Promise<ActionResult> {
   const staff = await requireStaff();
   const normalized = normalizePhone(phone);
   if (!normalized) return fail("That phone number is not in a usable format.");
 
-  const removed = await db.phoneOptOut.deleteMany({ where: { phone: normalized } });
-  if (removed.count === 0) return fail("That number is not on the appointment-text opt-out list.");
+  if (!(await removePhoneOptOut(normalized))) return fail("That number is not on the appointment-text opt-out list.");
 
   await logInput(
     staff,
@@ -365,7 +366,7 @@ export async function clearPhoneOptOut(phone: string): Promise<ActionResult> {
     `Removed a number ending ${normalized.slice(-4)} from the local appointment-text opt-out list`,
   );
   revalidatePath("/admin/appointments");
-  return ok(undefined, "Removed from the local opt-out list. The customer must reply START before texts will deliver.");
+  return ok(undefined, "Removed from the local opt-out list. If Twilio still blocks the number, the customer must reply START or UNSTOP before texts will deliver; an opt-in reply normally clears this automatically.");
 }
 
 /** Staff checked that a website guest is the customer on file; the appointment keeps its customer. */
@@ -471,7 +472,7 @@ export async function createAppointmentForCustomer(input: {
 
   const textProblem = consentPhone
     ? optedOut
-      ? "this number is on the local opt-out list; the customer must reply START, then remove the local block"
+      ? "this number is on the local opt-out list; the customer must reply START or UNSTOP, which clears the local block automatically (or remove it here if the opt-in was missed)"
       : !textServiceReady
         ? "the text-message service is not set up yet"
         : null

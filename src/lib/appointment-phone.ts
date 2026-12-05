@@ -4,6 +4,7 @@ import { appointmentPhoneMessage, appointmentWhatsAppContentVariables, type Appo
 import type { Business } from "./business-profile";
 import { db } from "./db";
 import { choosePhoneChannel, normalizePhone, twilioErrorCode, twilioErrorIsOptOut, twilioErrorIsTerminal, twilioMessageParams, type PhoneChannel } from "./phone";
+import { addPhoneOptOut } from "./phone-opt-outs";
 
 // Appointment SMS and WhatsApp through Twilio's Messages API. One provider carries both channels:
 // SMS uses a Twilio number or a Messaging Service (the production path for US A2P 10DLC), and WhatsApp
@@ -169,7 +170,7 @@ export async function sendAppointmentPhone(
 
   const first = await deliver(config, channel, normalized, body, contentVariables);
   if (first.sent) return { sent: true, channel };
-  if (first.optOut) await rememberOptOut(normalized);
+  if (first.optOut) await addPhoneOptOut(normalized).catch(() => undefined);
   // A STOP or an unusable number is about the number itself; do not try the other channel, and let
   // the caller stop retrying.
   if (first.terminal) return first;
@@ -177,13 +178,8 @@ export async function sendAppointmentPhone(
   if (channel === "whatsapp" && smsReady(config)) {
     const fallback = await deliver(config, "sms", normalized, body, contentVariables);
     if (fallback.sent) return { sent: true, channel: "sms" };
-    if (fallback.optOut) await rememberOptOut(normalized);
+    if (fallback.optOut) await addPhoneOptOut(normalized).catch(() => undefined);
     return fallback;
   }
   return first;
-}
-
-/** Persist a STOP so later appointments and confirmations to the same number are skipped. */
-async function rememberOptOut(phone: string): Promise<void> {
-  await db.phoneOptOut.upsert({ where: { phone }, create: { phone }, update: { phone } }).catch(() => undefined);
 }

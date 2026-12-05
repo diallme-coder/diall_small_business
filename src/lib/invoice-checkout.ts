@@ -1,0 +1,85 @@
+import "server-only";
+import Stripe from "stripe";
+import type { Prisma } from "@prisma/client";
+import { formatTaxRatePercent } from "./billing";
+import { db } from "./db";
+import { stripe } from "./stripe";
+
+export const checkoutInvoiceInclude = { items: { orderBy: { id: "asc" } } } satisfies Prisma.InvoiceInclude;
+
+export type CheckoutInvoice = Prisma.InvoiceGetPayload<{ include: typeof checkoutInvoiceInclude }>;
+
+export type CheckoutStart =
+  | { ok: true; url: string }
+  | { ok: false; status: number; error: string };
+
+/** Ownership is part of the query: another customer's invoice looks like a missing one. */
+export function findInvoiceForCustomer(invoiceId: string, customerId: string): Promise<CheckoutInvoice | null> {
+  return db.invoice.findFirst({ where: { id: invoiceId, customerId }, include: checkoutInvoiceInclude });
+}
+
+/** An unfinished session is reused so one invoice never has two live payment pages. */
+async function findExistingSession(sessionId: string | null) {
+  if (!sessionId) return null;
+  try {
+    return await stripe().checkout.sessions.retrieve(sessionId);
+  } catch (error) {
+    // Only "no such session" means gone; any other Stripe failure must not start a second payment page.
+    if (error instanceof Stripe.errors.StripeError && error.code === "resource_missing") return null;
+    throw error;
+  }
+}
+
+/**
+ * Starts (or reuses) the Stripe Checkout page for an invoice. The caller has already proved that the
+ * invoice is open and that this person may pay it; the success and cancel URLs are supplied by that flow.
+ */
+export async function startInvoiceCheckout(
+  invoice: CheckoutInvoice,
+  { customerEmail, successUrl, cancelUrl }: { customerEmail: string | null; successUrl: string; cancelUrl: string },
+): Promise<CheckoutStart> {
+  try {
+    const existing = await findExistingSession(invoice.stripeCheckoutSessionId);
+    if (existing?.status === "complete") return { ok: false, status: 409, error: "A payment for this invoice is already being processed." };
+    if (existing?.status === "open" && existing.url) return { ok: true, url: existing.url };
+
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = invoice.items.map((item) => ({
+      quantity: item.quantity,
+      price_data: { currency: invoice.currency, unit_amount: item.unitAmountCents, product_data: { name: item.description } },
+    }));
+    // The tax is its own line so the amount Stripe charges is the invoice total the webhook checks it against.
+    if (invoice.taxCents > 0) {
+      lineItems.push({
+        quantity: 1,
+        price_data: {
+          currency: invoice.currency,
+          unit_amount: invoice.taxCents,
+          product_data: { name: `Sales tax (${formatTaxRatePercent(invoice.taxRatePpm)}%)` },
+        },
+      });
+    }
+
+    const session = await stripe().checkout.sessions.create(
+      {
+        mode: "payment",
+        line_items: lineItems,
+        customer_email: customerEmail ?? undefined,
+        client_reference_id: invoice.id,
+        metadata: { invoiceId: invoice.id },
+        payment_intent_data: { metadata: { invoiceId: invoice.id } },
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+      },
+      // Keyed on the session being replaced: concurrent clicks share one new session, a later replacement gets a fresh key.
+      { idempotencyKey: `checkout-${invoice.id}-${invoice.stripeCheckoutSessionId ?? "first"}` },
+    );
+    if (!session.url) return { ok: false, status: 502, error: "Could not start checkout." };
+
+    await db.invoice.update({ where: { id: invoice.id }, data: { stripeCheckoutSessionId: session.id } });
+    return { ok: true, url: session.url };
+  } catch (error) {
+    if (!(error instanceof Stripe.errors.StripeError)) throw error;
+    console.error(`Checkout: Stripe error for ${invoice.number}:`, error.code ?? error.message);
+    return { ok: false, status: 502, error: "Payment service is unavailable. Please try again in a moment." };
+  }
+}

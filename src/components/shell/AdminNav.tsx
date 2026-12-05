@@ -10,6 +10,7 @@ const ADMIN_LINKS: Array<NavItem & { needs?: Permission }> = [
   { href: "/admin/tax-clients", label: "Tax clients", group: "Clients" },
   { href: "/admin/appointments", label: "Appointments", group: "Clients" },
   { href: "/admin/billing", label: "Billing", group: "Clients" },
+  { href: "/admin/reports/sales-tax", label: "Sales tax", group: "Clients" },
   { href: "/admin/inbox", label: "Inbox", group: "Messages" },
   { href: "/admin/chat", label: "Live chat", group: "Messages" },
   { href: "/admin/shipping", label: "Shipping", group: "Operations" },

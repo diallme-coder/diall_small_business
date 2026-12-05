@@ -15,13 +15,13 @@ function formatSize(bytes: number) {
   return bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-export function UploadPortal({ customerId }: { customerId?: string }) {
+export function UploadPortal({ customerId, token }: { customerId?: string; token?: string }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<DocumentCategory>("W2");
   const [taxYear, setTaxYear] = useState("");
   const [dragging, setDragging] = useState(false);
-  const uploads = useDocumentUploads({ category, taxYear, customerId }, () => router.refresh());
+  const uploads = useDocumentUploads({ category, taxYear, customerId, token }, () => router.refresh());
   const { items, queued, busy } = uploads;
 
   function addFiles(files: FileList | null) {

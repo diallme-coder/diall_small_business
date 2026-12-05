@@ -36,6 +36,7 @@ model User {
 
   documentsUploaded Document[]          @relation("DocumentUploader")
   documentLogs      DocumentAccessLog[]
+  guestLinksCreated GuestAccessLink[]   @relation("GuestLinkCreator")
   invoicesCreated   Invoice[]           @relation("InvoiceCreator")
   shipmentsCreated  Shipment[]          @relation("ShipmentCreator")
   imagesUploaded    LibraryImage[]      @relation("ImageUploader")
@@ -98,6 +99,7 @@ model Customer {
   user         User?
   appointments Appointment[]
   documents    Document[]
+  guestLinks   GuestAccessLink[]
   taxReturns   TaxReturn[]
   invoices     Invoice[]
   receipts     Receipt[]
@@ -212,8 +214,11 @@ model Document {
   id               String           @id @default(cuid())
   customerId       String
   customer         Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  uploadedByUserId String
-  uploadedBy       User             @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  // Null when the file came in through a staff-issued guest link; guestLinkId identifies that link.
+  uploadedByUserId String?
+  uploadedBy       User?            @relation("DocumentUploader", fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  guestLinkId      String?
+  guestLink        GuestAccessLink? @relation(fields: [guestLinkId], references: [id], onDelete: SetNull)
   category         DocumentCategory
   taxYear          Int?
   fileName         String           @db.VarChar(200)
@@ -230,6 +235,7 @@ model Document {
 
   @@index([customerId, createdAt])
   @@index([status])
+  @@index([guestLinkId])
 }
 
 enum DocumentAction {
@@ -243,16 +249,44 @@ enum DocumentAction {
 // Audit trail for the written information security plan required of paid preparers
 // (FTC Safeguards Rule; IRS Publication 4557).
 model DocumentAccessLog {
-  id          String         @id @default(cuid())
+  id          String          @id @default(cuid())
   documentId  String
-  document    Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  actorUserId String
-  actor       User           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  document    Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  // One of the two: a signed-in person, or the staff-issued link that uploaded or touched the file.
+  actorUserId String?
+  actor       User?           @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  guestLinkId String?
+  guestLink   GuestAccessLink? @relation(fields: [guestLinkId], references: [id], onDelete: SetNull)
   action      DocumentAction
-  ip          String?        @db.VarChar(64)
-  createdAt   DateTime       @default(now())
+  ip          String?         @db.VarChar(64)
+  createdAt   DateTime        @default(now())
 
   @@index([documentId, createdAt])
+  @@index([guestLinkId])
+}
+
+// A staff-issued bearer link for a customer without a login. It lets that customer pay open invoices and
+// upload tax documents until it expires or staff revoke it. Only the SHA-256 hash of the token is stored;
+// the token itself is shown once when it is created.
+model GuestAccessLink {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique @db.VarChar(64)
+  // The last few characters, so staff can tell two links apart without keeping the secret.
+  tokenHint   String    @db.VarChar(12)
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User      @relation("GuestLinkCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  documents  Document[]
+  accessLogs DocumentAccessLog[]
+
+  @@index([customerId, createdAt])
+  @@index([expiresAt])
 }
 
 enum ReturnType {

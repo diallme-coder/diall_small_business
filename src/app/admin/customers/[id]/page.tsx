@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireStaff } from "@/lib/auth";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
+import { GuestLinkPanel } from "@/components/guest-links/GuestLinkPanel";
 import { customerDisplayName } from "@/lib/customers";
 import { formatBusinessDate } from "@/lib/business-time";
 import { DeleteCustomerForm } from "./DeleteCustomerForm";
@@ -83,6 +84,10 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
             ))}
           </ul>
         </Card>
+      </div>
+
+      <div className="mt-8">
+        <GuestLinkPanel customerId={customer.id} />
       </div>
 
       {staff.role === "ADMIN" && (

@@ -84,7 +84,12 @@ export default async function AdminReportsPage() {
       <PageHeader
         title="Reports"
         description="Business totals. Months follow New York time."
-        actions={can(user.role, "security.lookup") ? <ButtonLink href="/admin/security-lookup">Security lookup</ButtonLink> : undefined}
+        actions={
+          <>
+            <ButtonLink href="/admin/reports/sales-tax" variant="secondary">Sales tax & reversals</ButtonLink>
+            {can(user.role, "security.lookup") && <ButtonLink href="/admin/security-lookup">Security lookup</ButtonLink>}
+          </>
+        }
       />
 
       <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

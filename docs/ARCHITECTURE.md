@@ -69,7 +69,7 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/analytics.ts` | Counted pages, form starts, funnel steps, fixed failure reasons and button taps; `pageviewName`, `isTrackedName`, `trackingRefused`, `isSameOriginRequest`, `formatRate`, `summarizeCounters`, `hasFunnelCounts`, `promotionComparisonWindows`, `promotionComparisonRange`, `promotionComparisonQueryRange`, `summarizePromotionComparisons` | yes |
 | `src/lib/analytics-store.ts` | `recordAnalytics` (one daily counter; returns false and logs when the write fails) | no |
 | `src/lib/analytics-client.ts` | `trackPageview`, `trackEvent` (beacon to `/api/analytics`; logs a count it could not send) | yes (browser) |
-| `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `openObject` (download stream), `deleteObject` | no |
+| `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `readObjectBytes` (whole file for checks), `openObject` (download stream), `deleteObject` | no |
 | `src/lib/image-dimensions.ts` | `imageDimensions` reads a JPG, PNG or WebP header's pixel size when an upload is confirmed | yes |
 
 ## Security notes

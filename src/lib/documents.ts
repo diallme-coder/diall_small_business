@@ -20,6 +20,18 @@ export async function findAccessibleDocument(user: Pick<User, "role" | "customer
   return doc && canAccess(user, doc) ? doc : null;
 }
 
-export function logDocumentAction(documentId: string, actorUserId: string, action: DocumentAction, ip: string | null) {
-  return db.documentAccessLog.create({ data: { documentId, actorUserId, action, ip: ip?.slice(0, 64) ?? null } });
+/** A signed-in user id, or the guest link that acted on the file instead of a login. */
+export type DocumentActor = string | { userId?: string | null; guestLinkId?: string | null };
+
+/** The audit row's actor columns, so both upload paths record the same truthful identity. */
+export function documentActorColumns(actor: DocumentActor): { actorUserId: string | null; guestLinkId: string | null } {
+  return typeof actor === "string"
+    ? { actorUserId: actor, guestLinkId: null }
+    : { actorUserId: actor.userId ?? null, guestLinkId: actor.guestLinkId ?? null };
+}
+
+export function logDocumentAction(documentId: string, actor: DocumentActor, action: DocumentAction, ip: string | null) {
+  return db.documentAccessLog.create({
+    data: { documentId, ...documentActorColumns(actor), action, ip: ip?.slice(0, 64) ?? null },
+  });
 }
