@@ -1,8 +1,7 @@
 import "server-only";
 import Stripe from "stripe";
 import type { Prisma } from "@prisma/client";
-import { formatTaxRatePercent } from "./billing";
-import { expireCheckoutSession } from "./billing-db";
+import { checkoutSessionDecision, formatTaxRatePercent } from "./billing";
 import { db } from "./db";
 import { stripe } from "./stripe";
 
@@ -32,6 +31,24 @@ async function findExistingSession(sessionId: string | null) {
 }
 
 /**
+ * True when no live page remains under this id: expired now, already finished, or unknown to Stripe.
+ * A failure to confirm it is closed answers false, because a second live page could take a second payment.
+ */
+async function closeOpenSession(sessionId: string): Promise<boolean> {
+  try {
+    await stripe().checkout.sessions.expire(sessionId);
+    return true;
+  } catch {
+    // expire() throws when the session already finished or expired; only a still-open one blocks us.
+    try {
+      return (await stripe().checkout.sessions.retrieve(sessionId)).status !== "open";
+    } catch {
+      return false;
+    }
+  }
+}
+
+/**
  * Starts (or reuses) the Stripe Checkout page for an invoice. The caller has already proved that the
  * invoice is open and that this person may pay it; the success and cancel URLs are supplied by that flow.
  */
@@ -41,15 +58,16 @@ export async function startInvoiceCheckout(
 ): Promise<CheckoutStart> {
   try {
     const existing = await findExistingSession(invoice.stripeCheckoutSessionId);
-    if (existing?.status === "complete") return { ok: false, status: 409, error: "A payment for this invoice is already being processed." };
+    const decision = checkoutSessionDecision(existing, successUrl);
+    if (decision === "blocked") return { ok: false, status: 409, error: "A payment for this invoice is already being processed." };
     // Reuse a session only for the flow that created it: a session started from the dashboard returns
     // the payer to the dashboard, which a guest cannot open, and the reverse strands a signed-in customer.
-    if (existing?.status === "open" && existing.url && existing.success_url === successUrl) {
-      return { ok: true, url: existing.url };
-    }
-    // One invoice never gets two live payment pages: expire the other flow's session before replacing it,
+    if (decision === "reuse" && existing?.url) return { ok: true, url: existing.url };
+    // One invoice never gets two live payment pages: close the other flow's session before replacing it,
     // so an older tab cannot take a second payment or leave the return banner pointing at it.
-    if (existing?.status === "open") await expireCheckoutSession(existing.id);
+    if (existing?.status === "open" && !(await closeOpenSession(existing.id))) {
+      return { ok: false, status: 502, error: "Could not start a new payment page. Please try again in a moment." };
+    }
 
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = invoice.items.map((item) => ({
       quantity: item.quantity,

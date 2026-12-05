@@ -8,6 +8,24 @@ import { INVOICE_STATUS, PAYMENT_METHOD } from "./status-display";
 /** Stripe Checkout refuses charges below $0.50. */
 export const STRIPE_MIN_CENTS = 50;
 
+/** What to do with an invoice's stored Stripe session when a payer arrives from one flow. */
+export type CheckoutSessionDecision = "reuse" | "replace" | "blocked";
+
+/**
+ * A session may be reused only by the flow that created it: its success URL is where the payer returns.
+ * A finished session blocks a second payment; anything else is replaced, after the old page is closed.
+ * Stripe returns `success_url` as configured, so `{CHECKOUT_SESSION_ID}` is compared unexpanded.
+ */
+export function checkoutSessionDecision(
+  session: { status: string | null; url: string | null; success_url: string | null } | null,
+  successUrl: string,
+): CheckoutSessionDecision {
+  if (!session) return "replace";
+  if (session.status === "complete") return "blocked";
+  if (session.status === "open" && session.url !== null && session.success_url === successUrl) return "reuse";
+  return "replace";
+}
+
 export const LINE_KINDS = ["TAX_SERVICE", "SHIPPING", "NOTARY", "PRINTING", "OTHER"] as const satisfies readonly LineKind[];
 
 /** Label for the per-kind subtotal shown on receipts and in the invoice form. */

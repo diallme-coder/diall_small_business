@@ -72,7 +72,7 @@ One home per concept. Import these; do not keep local copies.
 | `src/lib/file-storage.ts` | Presigned upload URL, `headObject`, `readObjectPrefix` (signature check), `readObjectBytes` (whole file for checks), `openObject` (download stream), `deleteObject` | no |
 | `src/lib/image-dimensions.ts` | `imageDimensions` reads a JPG, PNG or WebP header's pixel size when an upload is confirmed | yes |
 | `src/lib/document-upload.ts` | One presign-and-confirm pipeline for signed-in and guest uploads: `documentUploadFields`, `prepareDocumentUpload`, `confirmDocumentUpload` | no |
-| `src/lib/invoice-checkout.ts` | `findInvoiceForCustomer`, `startInvoiceCheckout` (reuses a session only for the flow that created it; any other open session is expired before a replacement) | no |
+| `src/lib/invoice-checkout.ts` | `findInvoiceForCustomer`, `startInvoiceCheckout` (reuses a session only for the flow that created it; any other open session is closed first, and the request is refused if that cannot be confirmed) | no |
 | `src/lib/guest-links.ts` | `generateGuestLinkToken`, `guestLinkTokenHash`, `guestLinkUrl`, `resolveGuestLink` for staff-issued bearer links | no |
 | `src/lib/guest-link-rules.ts` | Client-safe token format, expiry and day-label rules for those links | yes |
 | `src/lib/phone-opt-outs.ts` | `addPhoneOptOut`, `removePhoneOptOut` (the local STOP mirror) | no |
