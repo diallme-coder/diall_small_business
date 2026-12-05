@@ -41,7 +41,11 @@ export async function startInvoiceCheckout(
   try {
     const existing = await findExistingSession(invoice.stripeCheckoutSessionId);
     if (existing?.status === "complete") return { ok: false, status: 409, error: "A payment for this invoice is already being processed." };
-    if (existing?.status === "open" && existing.url) return { ok: true, url: existing.url };
+    // Reuse a session only for the flow that created it: a session started from the dashboard returns
+    // the payer to the dashboard, which a guest cannot open, and the reverse strands a signed-in customer.
+    if (existing?.status === "open" && existing.url && existing.success_url === successUrl) {
+      return { ok: true, url: existing.url };
+    }
 
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = invoice.items.map((item) => ({
       quantity: item.quantity,

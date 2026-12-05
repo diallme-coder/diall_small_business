@@ -76,7 +76,7 @@ const securityHeaders = [
   { key: "X-DNS-Prefetch-Control", value: "off" },
 ];
 
-// Belt and braces for the signed-in areas: the pages also set robots metadata, but JSON, PDF and
+// Belt and braces for the private areas: the pages also set robots metadata, but JSON, PDF and
 // image responses from these paths have no <head> for a crawler to read.
 const noIndexHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }];
 
@@ -88,6 +88,8 @@ const nextConfig: NextConfig = {
       { source: "/admin/:path*", headers: noIndexHeaders },
       { source: "/dashboard/:path*", headers: noIndexHeaders },
       { source: "/staff-mfa", headers: noIndexHeaders },
+      // The guest page carries a bearer secret in its URL; keep that URL out of search results and archives.
+      { source: "/access/:path*", headers: noIndexHeaders },
       { source: "/api/:path*", headers: noIndexHeaders },
     ];
   },

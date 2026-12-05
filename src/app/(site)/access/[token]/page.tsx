@@ -85,7 +85,7 @@ export default async function GuestAccessPage({
             ? "We could not match that payment to this link. If money left your account, please call the office before paying again."
             : returnedInvoiceSettled
               ? `Payment recorded for invoice ${returnedInvoice.number}. A receipt is being sent to the email on file.`
-              : `Payment for invoice ${returnedInvoice.number} is being confirmed. This page will show it as paid shortly.`}
+              : `Payment for invoice ${returnedInvoice.number} is being confirmed. Refresh this page in a moment to see it recorded; a receipt is sent to the email on file once it is.`}
         </Notice>
       )}
 

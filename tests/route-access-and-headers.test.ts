@@ -269,11 +269,11 @@ test("the content security policy closes the usual holes", async () => {
   assert.ok(!directives["script-src"]!.includes("*"), "no bare wildcard script source");
 });
 
-test("staff and customer areas are kept out of search results, the storefront is not", async () => {
+test("staff, customer and bearer-link areas are kept out of search results, the storefront is not", async () => {
   const entries = await headerEntries;
   const noIndex = entries.filter((entry) => entry.headers.some((header) => header.key === "X-Robots-Tag"));
 
-  assert.deepEqual(noIndex.map((entry) => entry.source).sort(), ["/admin/:path*", "/api/:path*", "/dashboard/:path*", "/staff-mfa"]);
+  assert.deepEqual(noIndex.map((entry) => entry.source).sort(), ["/access/:path*", "/admin/:path*", "/api/:path*", "/dashboard/:path*", "/staff-mfa"]);
   for (const entry of noIndex) {
     assert.match(entry.headers.find((header) => header.key === "X-Robots-Tag")!.value, /noindex/);
   }

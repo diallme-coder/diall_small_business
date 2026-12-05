@@ -9,7 +9,8 @@ export async function GuestLinkPanel({ customerId, invoiceId }: { customerId: st
   const links = await db.guestAccessLink.findMany({
     where: { customerId, revokedAt: null, expiresAt: { gt: now } },
     orderBy: { createdAt: "desc" },
-    take: 10,
+    // Generous so an older active link can still be found and revoked; this panel is the only revoke path.
+    take: 50,
     select: {
       id: true,
       tokenHint: true,
